@@ -69,12 +69,21 @@ npx tsx scripts/test-workflows.ts && npx tsx scripts/test-erp-auth.ts
 - **Demo Mode & Guided Walkthroughs** (`Admin → Demo Mode & Tours`): Authorized role directory, one-click role switching via `/api/auth/demo-switch`, 6 end-to-end walkthrough journeys, and **Reset Demo Data Only** (preserves non-demo records).
 - **Functional Audit & System Readiness** (`Super Admin → System Readiness`): Honest module-by-module audit with live server authorization probes (`/api/admin/overview-check`, `/api/branch/overview-check`) and CSV export.
 
+## MongoDB Atlas Integration
+
+The Express backend (`server.ts`) integrates directly with MongoDB Atlas (`MONGODB_URI`, database `MONGODB_DB_NAME`, default `barista_beings_lms`):
+- **Automatic Seeding**: On first successful connection, if `users` or `courses` is empty, the server automatically seeds all LMS/ERP collections (`src/lib/mongoSeed.ts`) and the 6 `scrypt`-hashed demo accounts from server-only `DEMO_PWD_*` environment variables.
+- **Manual Seed / Reset**: Run `npx tsx scripts/seed-mongodb.ts` (or `--overwrite` to refresh demo documents) once your Atlas Network Access IP list allows connections.
+- **Atlas Network Access**: Ensure the runtime outbound IP (or `0.0.0.0/0` during development) is added under **MongoDB Atlas → Network Access → IP Access List**. While unreachable, `/api/db/health` and `/api/integrations/status` honestly report `connected: false`, and login keeps working via in-memory `scrypt`-hashed accounts.
+- **REST Endpoints**: `GET /api/db/health`, `POST /api/db/seed`, `GET /api/db/bootstrap`, `POST /api/db/inquiries`, `GET /api/db/certificates/verify/:code`, `PUT /api/db/:collection/:id`, `DELETE /api/db/:collection/:id`.
+
 ## Required Credentials (`.env.example`)
 
 Configure these server-side environment secrets before enabling live billing, messaging, or large video storage:
-- **Demo Portal Auth**: `DEMO_PORTAL_PASSWORD` (optional; or claim once via first-run setup)
+- **MongoDB Atlas**: `MONGODB_URI`, `MONGODB_DB_NAME`
+- **Demo Portal Auth**: `DEMO_PWD_SUPER_ADMIN`, `DEMO_PWD_ADMIN`, `DEMO_PWD_TEACHER`, `DEMO_PWD_STAFF`, `DEMO_PWD_STUDENT`, `DEMO_PWD_BRANCH_MANAGER` (or optional fallback `DEMO_PORTAL_PASSWORD`)
 - **Payments**: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
 - **Email**: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
 - **WhatsApp / SMS**: `WHATSAPP_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `SMS_API_KEY`
 - **Live Classes**: `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET`, `GOOGLE_MEET_WORKSPACE_DOMAIN`
-- **Object Storage**: `STORAGE_BUCKET_NAME`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`
+- **Object Storage**: `STORAGE_BUCKET_NAME`, `STORAGE_REGION`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_ACCESS_KEY_ID`

@@ -338,6 +338,7 @@ interface LmsContextValue {
   roleDirectory: RoleDirectoryEntry[];
   authInitialized: boolean;
   envPasswordConfigured: boolean;
+  mongoConnected: boolean;
   coupons: CouponCode[];
   pricingHistory: PriceChangeHistory[];
   staffTasks: StaffTask[];
@@ -437,6 +438,7 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [roleDirectory, setRoleDirectory] = useState<RoleDirectoryEntry[]>([]);
   const [authInitialized, setAuthInitialized] = useState<boolean>(false);
   const [envPasswordConfigured, setEnvPasswordConfigured] = useState<boolean>(false);
+  const [mongoConnected, setMongoConnected] = useState<boolean>(false);
   const [coupons, setCoupons] = useState<CouponCode[]>(DEMO_COUPONS);
   const [pricingHistory, setPricingHistory] = useState<PriceChangeHistory[]>(DEMO_PRICE_HISTORY);
   const [staffTasks, setStaffTasks] = useState<StaffTask[]>(DEMO_STAFF_TASKS);
@@ -490,12 +492,100 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
   }, []);
 
+  const hydrateFromMongo = useCallback(async (token?: string | null): Promise<boolean> => {
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/db/bootstrap', { headers });
+      if (!res.ok) {
+        if (res.status === 503) setMongoConnected(false);
+        return false;
+      }
+      const payload = await res.json();
+      if (!payload?.connected || !payload?.collections) {
+        setMongoConnected(false);
+        return false;
+      }
+      setMongoConnected(true);
+      setIsDbSeeded(true);
+      const cols = payload.collections as Record<string, unknown[]>;
+      const apply = <T,>(key: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
+        const list = cols[key];
+        if (Array.isArray(list) && list.length > 0) setter(list as T[]);
+      };
+      apply<Category>('categories', setCategories);
+      apply<Course>('courses', setCourses);
+      apply<CourseModule>('modules', setModules);
+      apply<Lesson>('lessons', setLessons);
+      apply<TrainerPublic>('trainers', setTrainers);
+      apply<TrainerPrivate>('trainerPrivate', setTrainerPrivate);
+      apply<Student>('students', setStudents);
+      apply<Batch>('batches', setBatches);
+      apply<ClassSchedule>('schedules', setSchedules);
+      apply<Enrollment>('enrollments', setEnrollments);
+      apply<AttendanceRecord>('attendance', setAttendance);
+      apply<Assignment>('assignments', setAssignments);
+      apply<AssignmentSubmission>('submissions', setSubmissions);
+      apply<Quiz>('quizzes', setQuizzes);
+      apply<QuizAttempt>('quizAttempts', setQuizAttempts);
+      apply<PracticalAssessment>('practicalAssessments', setPracticalAssessments);
+      apply<Payment>('payments', setPayments);
+      apply<Certificate>('certificates', setCertificates);
+      apply<AdmissionInquiry>('inquiries', setInquiries);
+      apply<Announcement>('announcements', setAnnouncements);
+      apply<ResourceMeta>('resources', setResources);
+      apply<AuditLog>('auditLogs', setAuditLogs);
+      apply<Branch>('branches', setBranches);
+      apply<CrmLead>('crmLeads', setCrmLeads);
+      apply<Expense>('expenses', setExpenses);
+      apply<VendorPayment>('vendorPayments', setVendorPayments);
+      apply<StaffMember>('staff', setStaff);
+      apply<LeaveRequest>('leaveRequests', setLeaveRequests);
+      apply<PayrollRecord>('payroll', setPayroll);
+      apply<InventoryItem>('inventory', setInventory);
+      apply<EquipmentAsset>('equipment', setEquipment);
+      apply<Supplier>('suppliers', setSuppliers);
+      apply<SupportTicket>('tickets', setTickets);
+      apply<TrainingRoom>('rooms', setRooms);
+      apply<QuestionBankItem>('questionBank', setQuestionBank);
+      apply<FeedbackEntry>('feedback', setFeedback);
+      apply<Employer>('employers', setEmployers);
+      apply<JobPosting>('jobs', setJobs);
+      apply<JobApplication>('jobApplications', setJobApplications);
+      apply<AlumniProfile>('alumni', setAlumni);
+      apply<AutomationRule>('automations', setAutomations);
+      apply<MessageTemplate>('messageTemplates', setMessageTemplates);
+      apply<CustomRole>('roles', setCustomRoles);
+      apply<ImportHistoryItem>('importHistory', setImportHistory);
+      apply<BackupRecord>('backups', setBackups);
+      apply<SkillPassportEntry>('skillPassports', setSkillPassports);
+      apply<LabBooking>('labBookings', setLabBookings);
+      apply<VideoAssessment>('videoAssessments', setVideoAssessments);
+      apply<CuppingSession>('cuppingSessions', setCuppingSessions);
+      apply<TastingNote>('tastingNotes', setTastingNotes);
+      apply<StockMovement>('stockMovements', setStockMovements);
+      apply<PurchaseOrder>('purchaseOrders', setPurchaseOrders);
+      apply<CommunicationLog>('commLogs', setCommLogs);
+      apply<CouponCode>('coupons', setCoupons);
+      apply<PriceChangeHistory>('pricingHistory', setPricingHistory);
+      apply<StaffTask>('staffTasks', setStaffTasks);
+      apply<SystemReadinessItem>('systemReadiness', setReadinessItems);
+      if (payload.settings && typeof payload.settings === 'object') {
+        setSettings((prev) => ({ ...prev, ...(payload.settings as Partial<AcademySettings>) }));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const refreshAuthStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/auth/status');
       const data = await res.json();
       setAuthInitialized(Boolean(data?.initialized));
       setEnvPasswordConfigured(Boolean(data?.envPasswordConfigured));
+      setMongoConnected(Boolean(data?.mongoConnected));
       if (Array.isArray(data?.roles)) {
         setRoleDirectory(data.roles as RoleDirectoryEntry[]);
       }
@@ -506,7 +596,8 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     refreshAuthStatus();
-  }, [refreshAuthStatus]);
+    hydrateFromMongo(null);
+  }, [refreshAuthStatus, hydrateFromMongo]);
 
   // Firestore startup connectivity check
   useEffect(() => {
@@ -839,6 +930,31 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev.slice(0, 149),
       ]);
     }
+    if (authToken) {
+      try {
+        const res = await fetch(`/api/db/${encodeURIComponent(col)}/${encodeURIComponent(item.id)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify(item),
+        });
+        if (res.ok) {
+          setMongoConnected(true);
+          return;
+        }
+        if (res.status === 503) {
+          setMongoConnected(false);
+        } else {
+          const data = await res.json().catch(() => ({}));
+          notify(data?.error || `Saved locally; server rejected write to ${col}.`, 'error');
+          return;
+        }
+      } catch {
+        // fall through to Firestore/local fallback
+      }
+    }
     if (user && (!requireAdmin || isAdmin)) {
       try {
         await saveDocument(col, item);
@@ -857,6 +973,27 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     auditLabel?: string,
   ) => {
     setter((prev) => prev.filter((p) => p.id !== id));
+    if (authToken && isAdmin) {
+      try {
+        const res = await fetch(`/api/db/${encodeURIComponent(col)}/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (res.ok) {
+          setMongoConnected(true);
+          return;
+        }
+        if (res.status === 503) {
+          setMongoConnected(false);
+        } else {
+          const data = await res.json().catch(() => ({}));
+          notify(data?.error || `Removed locally; server rejected delete on ${col}.`, 'error');
+          return;
+        }
+      } catch {
+        // fall through
+      }
+    }
     if (user && isAdmin) {
       try {
         await removeDocument(col, id);
@@ -1010,6 +1147,20 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const submitPublicInquiry = async (item: AdmissionInquiry): Promise<boolean> => {
     setInquiries((prev) => [item, ...prev]);
     try {
+      const res = await fetch('/api/db/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item),
+      });
+      if (res.ok) {
+        setMongoConnected(true);
+        notify('Admission inquiry submitted. Our admissions desk will follow up.', 'success');
+        return true;
+      }
+    } catch {
+      // fall back to Firestore
+    }
+    try {
       await saveDocument('inquiries', item);
       notify('Admission inquiry submitted. Our admissions desk will follow up.', 'success');
       return true;
@@ -1114,6 +1265,16 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const saveSettings = async (next: AcademySettings) => {
     setSettings(next);
+    if (authToken && isAdmin) {
+      fetch('/api/db/settings/organization', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify(next),
+      }).catch(() => {});
+    }
     if (user && isAdmin) {
       await setDoc(doc(db, 'settings', 'organization'), { ...next, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
       await logAuditAction(actor, 'Updated academy settings', 'settings', 'organization');
@@ -1124,6 +1285,15 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const verifyCertificateByCode = async (code: string): Promise<Certificate | null> => {
     const normalized = code.trim().toUpperCase();
     if (!normalized) return null;
+    try {
+      const res = await fetch(`/api/db/certificates/verify/${encodeURIComponent(normalized)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.found && data?.certificate) return data.certificate as Certificate;
+      }
+    } catch {
+      // fall back to Firestore / local memory
+    }
     try {
       const snap = await getDoc(doc(db, 'certificates', normalized));
       if (snap.exists()) {
@@ -1596,11 +1766,13 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
       const nextUser = data.user as AuthSessionUser;
-      setAuthToken(data.token as string);
+      const nextToken = data.token as string;
+      setAuthToken(nextToken);
       setSessionUser(nextUser);
       setActivePortal(portalForRole(nextUser.role));
       if (nextUser.linkedEntityId && nextUser.role === 'teacher') setPreviewTrainerId(nextUser.linkedEntityId);
       if (nextUser.linkedEntityId && nextUser.role === 'student') setPreviewStudentId(nextUser.linkedEntityId);
+      await hydrateFromMongo(nextToken);
       notify(`Signed in as ${nextUser.name}.`, 'success');
       return { ok: true, user: nextUser };
     } catch {
@@ -1665,11 +1837,13 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, error: data?.error || 'Role switch denied.' };
       }
       const nextUser = data.user as AuthSessionUser;
-      setAuthToken(data.token as string);
+      const nextToken = data.token as string;
+      setAuthToken(nextToken);
       setSessionUser(nextUser);
       setActivePortal(portalForRole(nextUser.role));
       if (nextUser.linkedEntityId && nextUser.role === 'teacher') setPreviewTrainerId(nextUser.linkedEntityId);
       if (nextUser.linkedEntityId && nextUser.role === 'student') setPreviewStudentId(nextUser.linkedEntityId);
+      await hydrateFromMongo(nextToken);
       notify(`Switched demo session to ${nextUser.name}.`, 'success');
       return { ok: true, user: nextUser };
     } catch {
@@ -1761,6 +1935,16 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isDemo: true,
       };
       setPricingHistory((cur) => [historyEntry, ...cur]);
+      if (authToken && isAdmin) {
+        fetch(`/api/db/pricingHistory/${encodeURIComponent(historyEntry.id)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify(historyEntry),
+        }).catch(() => {});
+      }
     }
 
     await persistOrLocal('courses', finalCourse, setCourses, `Updated course pricing: ${finalCourse.title}`, true);
@@ -2009,6 +2193,7 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         roleDirectory,
         authInitialized,
         envPasswordConfigured,
+        mongoConnected,
         coupons,
         pricingHistory,
         staffTasks,
