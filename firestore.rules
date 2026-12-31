@@ -332,5 +332,64 @@ service cloud.firestore {
       allow get, list, create, update: if isAdmin() && isValidId(bkId);
       allow delete: if false;
     }
+
+    // --- Master Upgrade ERP Collections ---
+    match /skillPassports/{spId} {
+      allow get: if isValidId(spId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
+      allow create, update: if isStaff() && isValidId(spId) && reqStr(incoming().studentId, 128) && reqStr(incoming().skillName, 120);
+      allow delete: if isAdmin() && isValidId(spId);
+    }
+
+    match /labBookings/{bookingId} {
+      allow get, list: if isVerified();
+      allow create: if isVerified() && isValidId(bookingId) && reqStr(incoming().resourceId, 128) && reqStr(incoming().date, 40);
+      allow update: if isValidId(bookingId) && (isStaff() || (isVerified() && existing().reservedById == request.auth.uid));
+      allow delete: if isStaff() && isValidId(bookingId);
+    }
+
+    match /videoAssessments/{vaId} {
+      allow get: if isValidId(vaId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
+      allow create: if isStaff() && isValidId(vaId) && reqStr(incoming().studentId, 128);
+      allow update: if isValidId(vaId) && (
+        isStaff() || (
+          isVerified() && existing().userId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['videoFileName', 'videoUrl', 'evidenceNote', 'status', 'submittedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(vaId);
+    }
+
+    match /cuppingSessions/{csId} {
+      allow get, list: if isVerified();
+      allow create, update: if isStaff() && isValidId(csId) && reqStr(incoming().title, 180);
+      allow delete: if isAdmin() && isValidId(csId);
+    }
+
+    match /tastingNotes/{tnId} {
+      allow get: if isValidId(tnId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(tnId) && reqStr(incoming().sessionId, 128);
+      allow update: if isValidId(tnId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow delete: if isAdmin() && isValidId(tnId);
+    }
+
+    match /stockMovements/{smId} {
+      allow get, list: if isStaff();
+      allow create: if isStaff() && isValidId(smId) && reqStr(incoming().itemId, 128);
+      allow update, delete: if false;
+    }
+
+    match /purchaseOrders/{poId} {
+      allow get, list: if isStaff();
+      allow create, update, delete: if isAdmin() && isValidId(poId);
+    }
+
+    match /commLogs/{clId} {
+      allow get, list: if isAdmin();
+      allow create: if isStaff() && isValidId(clId);
+      allow update, delete: if false;
+    }
   }
 }

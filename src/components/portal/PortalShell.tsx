@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Globe, LogIn, LogOut, Menu, RefreshCw, X } from 'lucide-react';
+import { Globe, KeyRound, LogIn, LogOut, Menu, RefreshCw, X } from 'lucide-react';
 import { PortalView, useLms } from '../../context/LmsContext';
-import { btnPrimaryCls, btnSecondaryCls } from '../common/UiPrimitives';
+import { PortalRole } from '../../types/lms';
+import { btnPrimaryCls, btnSecondaryCls, FieldLabel, inputCls, Modal } from '../common/UiPrimitives';
 
 export interface NavItem {
   id: string;
@@ -17,8 +18,19 @@ interface PortalShellProps {
   activeSection: string;
   onSelectSection: (id: string) => void;
   onBackToPublic: () => void;
+  onNavigateLogin?: () => void;
   children: React.ReactNode;
 }
+
+const SWITCH_OPTIONS: { portal: PortalView; role?: PortalRole; label: string }[] = [
+  { portal: 'super_admin', role: 'super_admin', label: 'Super' },
+  { portal: 'admin', role: 'admin', label: 'Admin' },
+  { portal: 'trainer', role: 'teacher', label: 'Trainer' },
+  { portal: 'staff', role: 'staff', label: 'Staff' },
+  { portal: 'branch_manager', role: 'branch_manager', label: 'Branch' },
+  { portal: 'student', role: 'student', label: 'Student' },
+  { portal: 'alumni', label: 'Alumni' },
+];
 
 export const PortalShell: React.FC<PortalShellProps> = ({
   portalTitle,
@@ -27,24 +39,68 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   activeSection,
   onSelectSection,
   onBackToPublic,
+  onNavigateLogin,
   children,
 }) => {
   const {
     user,
     userRole,
+    sessionUser,
     isAdmin,
     activePortal,
     setActivePortal,
     signInWithGoogle,
     logout,
+    logoutPortal,
+    changePortalPassword,
+    switchDemoPortalRole,
     seedDemoData,
     loading,
   } = useLms();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pwdModal, setPwdModal] = useState(false);
+  const [curPwd, setCurPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [pwdErr, setPwdErr] = useState('');
 
-  const handlePortalSwitch = (target: PortalView) => {
-    setActivePortal(target);
+  const canSwitchWorkspace = !sessionUser || sessionUser.isDemo || sessionUser.role === 'super_admin';
+  const displayName = sessionUser?.name || user?.displayName || user?.email || '';
+  const displayRole = sessionUser?.role || userRole;
+
+  const handlePortalSwitch = async (opt: (typeof SWITCH_OPTIONS)[number]) => {
     setDrawerOpen(false);
+    if (opt.role && sessionUser) {
+      await switchDemoPortalRole(opt.role);
+      return;
+    }
+    setActivePortal(opt.portal);
+  };
+
+  const handleSignOut = async () => {
+    if (sessionUser) {
+      await logoutPortal();
+    }
+    if (user) {
+      await logout();
+    }
+    onBackToPublic();
+  };
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdErr('');
+    if (newPwd.length < 8) {
+      setPwdErr('New password must be at least 8 characters.');
+      return;
+    }
+    const res = await changePortalPassword(curPwd, newPwd);
+    if (!res.ok) {
+      setPwdErr(res.error || 'Could not update password.');
+      return;
+    }
+    setPwdModal(false);
+    setCurPwd('');
+    setNewPwd('');
   };
 
   const sidebarContent = (
@@ -65,25 +121,29 @@ export const PortalShell: React.FC<PortalShellProps> = ({
         </button>
       </div>
 
-      {/* Portal switcher for previewing all 3 portals */}
-      <div className="px-4 py-3 border-b border-[#312118] shrink-0">
-        <p className="text-[11px] font-medium text-[#b59f88] mb-2">Workspace View</p>
-        <div className="grid grid-cols-3 gap-1 bg-[#261a12] p-1 rounded-lg">
-          {(['admin', 'trainer', 'student'] as PortalView[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => handlePortalSwitch(p)}
-              className={`py-1.5 text-xs font-medium capitalize rounded-md transition-colors ${
-                activePortal === p
-                  ? 'bg-[#9b5927] text-[#fdfcfa]'
-                  : 'text-[#c7b8a0] hover:text-[#fdfcfa]'
-              }`}
-            >
-              {p}
-            </button>
-          ))}
+      {/* Authorized workspace switcher */}
+      {canSwitchWorkspace && (
+        <div className="px-4 py-3 border-b border-[#312118] shrink-0">
+          <p className="text-[11px] font-medium text-[#b59f88] mb-2">
+            {sessionUser ? 'Demo Role Switcher' : 'Workspace View'}
+          </p>
+          <div className="grid grid-cols-4 gap-1 bg-[#261a12] p-1 rounded-lg">
+            {SWITCH_OPTIONS.map((opt) => (
+              <button
+                key={opt.portal}
+                onClick={() => handlePortalSwitch(opt)}
+                className={`py-1.5 px-0.5 text-[10px] font-medium rounded-md transition-colors truncate ${
+                  activePortal === opt.portal
+                    ? 'bg-[#9b5927] text-[#fdfcfa]'
+                    : 'text-[#c7b8a0] hover:text-[#fdfcfa]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
         {navItems.map((item, idx) => {
@@ -124,27 +184,41 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           <Globe className="w-3.5 h-3.5" />
           Public Website
         </button>
-        {user ? (
+        {sessionUser || user ? (
           <div className="pt-1 flex items-center justify-between gap-2 text-xs">
             <div className="min-w-0">
-              <p className="font-medium text-[#fdfcfa] truncate">{user.displayName || user.email}</p>
-              <p className="text-[11px] text-[#b59f88] capitalize">{userRole.replace('_', ' ')}</p>
+              <p className="font-medium text-[#fdfcfa] truncate">{displayName}</p>
+              <p className="text-[11px] text-[#b59f88] capitalize truncate">
+                {displayRole.replace('_', ' ')}
+                {sessionUser?.branchId ? ` · ${sessionUser.branchId}` : ''}
+              </p>
             </div>
-            <button
-              onClick={logout}
-              title="Sign out"
-              className="p-1.5 rounded-lg text-[#c7b8a0] hover:bg-[#312118] hover:text-[#fdfcfa] shrink-0"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {sessionUser && (
+                <button
+                  onClick={() => setPwdModal(true)}
+                  title="Change Password"
+                  className="p-1.5 rounded-lg text-[#c7b8a0] hover:bg-[#312118] hover:text-[#fdfcfa]"
+                >
+                  <KeyRound className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                onClick={handleSignOut}
+                title="Sign out"
+                className="p-1.5 rounded-lg text-[#c7b8a0] hover:bg-[#312118] hover:text-[#fdfcfa]"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         ) : (
           <button
-            onClick={signInWithGoogle}
+            onClick={onNavigateLogin || signInWithGoogle}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#9b5927] text-xs font-medium text-[#fdfcfa] hover:bg-[#7f471d] transition-colors"
           >
             <LogIn className="w-3.5 h-3.5" />
-            Sign In with Google
+            Portal Sign In
           </button>
         )}
       </div>
@@ -184,18 +258,18 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {isAdmin && (
+            {isAdmin && user && (
               <button
                 onClick={seedDemoData}
                 disabled={loading}
                 className={btnSecondaryCls}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">Seed / Reset Demo Data</span>
+                <span className="hidden sm:inline">Seed / Reset Firestore</span>
               </button>
             )}
-            {!user && (
-              <button onClick={signInWithGoogle} className={btnPrimaryCls}>
+            {!sessionUser && !user && (
+              <button onClick={onNavigateLogin || signInWithGoogle} className={btnPrimaryCls}>
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Sign In</span>
               </button>
@@ -203,11 +277,11 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           </div>
         </header>
 
-        {/* Honest preview banner when unauthenticated */}
-        {!user && (
+        {/* Honest session banner when unauthenticated */}
+        {!sessionUser && !user && (
           <div className="bg-[#efe8dc] border-b border-[#dfd4c2] px-4 lg:px-8 py-2.5 text-xs text-[#4a3325] flex flex-wrap items-center justify-between gap-2">
             <span>
-              Demo preview active with clearly marked sample records. Sign in with your verified Google account to persist changes to Firestore.
+              Demo preview active with clearly marked sample records. Sign in through a role route or Google account for verified persistence.
             </span>
             <button onClick={signInWithGoogle} className="font-semibold text-[#9b5927] hover:underline whitespace-nowrap">
               Sign in with Google
@@ -217,6 +291,22 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 
         <main className="flex-1 p-4 lg:p-8 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
+
+      <Modal open={pwdModal} title="Change Account Password" onClose={() => setPwdModal(false)}>
+        <form onSubmit={handlePasswordSubmit} className="space-y-4">
+          <FieldLabel label="Current Password" required>
+            <input type="password" className={inputCls} value={curPwd} onChange={(e) => setCurPwd(e.target.value)} required />
+          </FieldLabel>
+          <FieldLabel label="New Password (min 8 chars)" required>
+            <input type="password" className={inputCls} value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required />
+          </FieldLabel>
+          {pwdErr && <p className="text-xs text-[#a3261d]">{pwdErr}</p>}
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setPwdModal(false)} className={btnSecondaryCls}>Cancel</button>
+            <button type="submit" className={btnPrimaryCls}>Update Password</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

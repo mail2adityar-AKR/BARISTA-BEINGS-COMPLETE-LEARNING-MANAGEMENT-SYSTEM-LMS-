@@ -48,7 +48,15 @@
     "MessageTemplate": { "title": "Message Template", "description": "Approved messaging template.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "name": { "type": "string", "maxLength": 160 } }, "required": ["id", "name"] },
     "CustomRole": { "title": "Custom Role", "description": "RBAC custom role permissions.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "name": { "type": "string", "maxLength": 120 } }, "required": ["id", "name"] },
     "ImportHistory": { "title": "Import History", "description": "Bulk CSV import history.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "entityType": { "type": "string" } }, "required": ["id", "entityType"] },
-    "BackupRecord": { "title": "Backup Record", "description": "Backup metadata and policy record.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "status": { "type": "string" } }, "required": ["id", "status"] }
+    "BackupRecord": { "title": "Backup Record", "description": "Backup metadata and policy record.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "status": { "type": "string" } }, "required": ["id", "status"] },
+    "SkillPassportEntry": { "title": "Skill Passport Entry", "description": "Digital competency record for a student.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "studentId": { "type": "string", "maxLength": 128 }, "skillName": { "type": "string", "maxLength": 120 } }, "required": ["id", "studentId", "skillName"] },
+    "LabBooking": { "title": "Lab Booking", "description": "Equipment or lab reservation.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "resourceId": { "type": "string", "maxLength": 128 }, "date": { "type": "string", "maxLength": 40 } }, "required": ["id", "resourceId", "date"] },
+    "VideoAssessment": { "title": "Video Assessment", "description": "Practical video assessment metadata and rubric score.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "studentId": { "type": "string", "maxLength": 128 }, "title": { "type": "string", "maxLength": 180 } }, "required": ["id", "studentId", "title"] },
+    "CuppingSession": { "title": "Cupping Session", "description": "Coffee tasting & cupping session.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "title": { "type": "string", "maxLength": 180 }, "origin": { "type": "string", "maxLength": 120 } }, "required": ["id", "title", "origin"] },
+    "TastingNote": { "title": "Tasting Note", "description": "Student coffee sensory evaluation.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "sessionId": { "type": "string", "maxLength": 128 }, "studentId": { "type": "string", "maxLength": 128 } }, "required": ["id", "sessionId", "studentId"] },
+    "StockMovement": { "title": "Stock Movement", "description": "Inventory movement ledger.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "itemId": { "type": "string", "maxLength": 128 }, "quantityDelta": { "type": "number" } }, "required": ["id", "itemId", "quantityDelta"] },
+    "PurchaseOrder": { "title": "Purchase Order", "description": "Supplier purchase order.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "poNumber": { "type": "string", "maxLength": 64 } }, "required": ["id", "poNumber"] },
+    "CommunicationLog": { "title": "Communication Log", "description": "Automated and manual messaging history.", "type": "object", "properties": { "id": { "type": "string", "maxLength": 128 }, "channel": { "type": "string" }, "status": { "type": "string" } }, "required": ["id", "channel", "status"] }
   },
   "firestore": {
     "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminDoc" }, "description": "Admin allowlist" },
@@ -99,6 +107,14 @@
     "/messageTemplates/{tplId}": { "schema": { "$ref": "#/entities/MessageTemplate" }, "description": "Message templates" },
     "/roles/{roleId}": { "schema": { "$ref": "#/entities/CustomRole" }, "description": "Custom RBAC roles" },
     "/importHistory/{impId}": { "schema": { "$ref": "#/entities/ImportHistory" }, "description": "Import history" },
-    "/backups/{bkId}": { "schema": { "$ref": "#/entities/BackupRecord" }, "description": "Backup metadata" }
+    "/backups/{bkId}": { "schema": { "$ref": "#/entities/BackupRecord" }, "description": "Backup metadata" },
+    "/skillPassports/{spId}": { "schema": { "$ref": "#/entities/SkillPassportEntry" }, "description": "Student skill passport entries" },
+    "/labBookings/{bookingId}": { "schema": { "$ref": "#/entities/LabBooking" }, "description": "Practical lab and equipment reservations" },
+    "/videoAssessments/{vaId}": { "schema": { "$ref": "#/entities/VideoAssessment" }, "description": "Practical video assessments" },
+    "/cuppingSessions/{csId}": { "schema": { "$ref": "#/entities/CuppingSession" }, "description": "Coffee cupping sessions" },
+    "/tastingNotes/{tnId}": { "schema": { "$ref": "#/entities/TastingNote" }, "description": "Student tasting notes" },
+    "/stockMovements/{smId}": { "schema": { "$ref": "#/entities/StockMovement" }, "description": "Inventory stock movements" },
+    "/purchaseOrders/{poId}": { "schema": { "$ref": "#/entities/PurchaseOrder" }, "description": "Supplier purchase orders" },
+    "/commLogs/{clId}": { "schema": { "$ref": "#/entities/CommunicationLog" }, "description": "Communication history logs" }
   }
 }

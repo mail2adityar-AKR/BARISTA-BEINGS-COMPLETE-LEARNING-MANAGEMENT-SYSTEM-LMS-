@@ -54,6 +54,21 @@ export interface Course {
   featured: boolean;
   minAttendancePct: number;
   minAssessmentPct: number;
+  // Course & Pricing Management (Phase 2)
+  courseCode?: string;
+  maxCapacity?: number;
+  registrationFeeInr?: number;
+  originalPriceInr?: number;
+  discountedPriceInr?: number;
+  discountPct?: number;
+  gstPct?: number;
+  pricingMode?: 'fixed' | 'promotional' | 'corporate';
+  installmentPlan?: string;
+  corporatePriceInr?: number;
+  branchPricing?: Record<string, number>;
+  startDate?: string;
+  endDate?: string;
+  courseStatus?: 'draft' | 'published' | 'unpublished' | 'archived';
   isDemo?: boolean;
 }
 
@@ -892,3 +907,274 @@ export interface BackupRecord {
   createdAt: string;
   isDemo?: boolean;
 }
+
+// ==================== MASTER UPGRADE ERP TYPES ====================
+
+// Barista Skill Passport (9 Core Competencies)
+export const PASSPORT_SKILLS = [
+  'Espresso extraction',
+  'Milk steaming',
+  'Latte art',
+  'Grinder calibration',
+  'Manual brewing',
+  'Coffee machine handling',
+  'Workstation hygiene',
+  'Customer service',
+  'Coffee knowledge',
+] as const;
+
+export type ProficiencyLevel = 'Foundation' | 'Developing' | 'Proficient' | 'Master';
+
+export interface SkillHistoryEntry {
+  id: string;
+  date: string;
+  marks: number;
+  maxMarks: number;
+  level: ProficiencyLevel;
+  trainerName: string;
+  feedback: string;
+}
+
+export interface SkillPassportEntry {
+  id: string;
+  studentId: string;
+  userId?: string;
+  studentName: string;
+  courseId: string;
+  courseTitle: string;
+  skillName: string;
+  criteria: string;
+  trainerId: string;
+  trainerName: string;
+  assessmentDate: string;
+  marks: number;
+  maxMarks: number;
+  level: ProficiencyLevel;
+  feedback: string;
+  evidenceLabel?: string;
+  history: SkillHistoryEntry[];
+  isDemo?: boolean;
+}
+
+// Practical Lab & Equipment Booking
+export type ResourceBookingType = 'espresso_machine' | 'grinder' | 'brewing_station' | 'milk_station' | 'classroom' | 'practical_lab';
+
+export interface LabBooking {
+  id: string;
+  title: string;
+  resourceType: ResourceBookingType;
+  resourceId: string;
+  resourceName: string;
+  branchId: string;
+  reservedByRole: 'student' | 'trainer';
+  reservedById: string;
+  reservedByName: string;
+  batchId?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  purpose: string;
+  status: 'confirmed' | 'completed' | 'cancelled';
+  isDemo?: boolean;
+}
+
+// Practical Video Assessment
+export type VideoAssessmentStatus = 'assigned' | 'submitted' | 'approved' | 'rejected' | 'reassessment_requested';
+
+export interface VideoAssessment {
+  id: string;
+  title: string;
+  studentId: string;
+  userId?: string;
+  studentName: string;
+  courseId: string;
+  courseTitle: string;
+  batchId: string;
+  trainerId: string;
+  trainerName: string;
+  skillFocus: string;
+  dueDate: string;
+  videoFileName?: string;
+  videoUrl?: string;
+  evidenceNote?: string;
+  storageStatus: 'metadata_only' | 'external_link';
+  score?: number;
+  maxScore: number;
+  feedback?: string;
+  status: VideoAssessmentStatus;
+  submittedAt?: string;
+  evaluatedAt?: string;
+  isDemo?: boolean;
+}
+
+// Coffee Tasting & Cupping Management
+export interface CuppingSession {
+  id: string;
+  title: string;
+  date: string;
+  branchId: string;
+  trainerId: string;
+  trainerName: string;
+  origin: string;
+  variety: string;
+  processingMethod: 'Washed' | 'Natural' | 'Honey' | 'Anaerobic';
+  roastProfile: 'Light' | 'Medium-Light' | 'Medium' | 'Medium-Dark' | 'Dark';
+  status: 'scheduled' | 'active' | 'completed';
+  notes?: string;
+  isDemo?: boolean;
+}
+
+export interface TastingNote {
+  id: string;
+  sessionId: string;
+  sessionTitle: string;
+  origin: string;
+  studentId: string;
+  userId?: string;
+  studentName: string;
+  aroma: number;
+  acidity: number;
+  body: number;
+  flavour: number;
+  aftertaste: number;
+  overallScore: number;
+  sensoryNotes: string;
+  submittedAt: string;
+  isDemo?: boolean;
+}
+
+// Inventory Stock Movements & Purchase Orders
+export interface StockMovement {
+  id: string;
+  itemId: string;
+  itemName: string;
+  type: 'purchase' | 'usage' | 'transfer_out' | 'transfer_in' | 'adjustment';
+  quantityDelta: number;
+  branchId: string;
+  reference: string;
+  actor: string;
+  date: string;
+  isDemo?: boolean;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  poNumber: string;
+  supplierName: string;
+  branchId: string;
+  itemsSummary: string;
+  totalAmountInr: number;
+  orderDate: string;
+  status: 'ordered' | 'received' | 'cancelled';
+  isDemo?: boolean;
+}
+
+// Communication History Log (M10)
+export interface CommunicationLog {
+  id: string;
+  event: string;
+  channel: 'in_app' | 'email' | 'whatsapp' | 'sms';
+  recipientName: string;
+  templateName: string;
+  status: 'in_app_saved' | 'queued_awaiting_provider' | 'blocked_no_consent' | 'provider_not_configured';
+  timestamp: string;
+  note?: string;
+  isDemo?: boolean;
+}
+
+// ==================== PHASE 2 ERP: 6-ROLE AUTH, PRICING, STAFF, READINESS ====================
+
+export type PortalRole = 'super_admin' | 'admin' | 'teacher' | 'staff' | 'student' | 'branch_manager';
+
+export interface RoleDirectoryEntry {
+  role: PortalRole;
+  slug: string;
+  label: string;
+  email: string;
+  name: string;
+  branchId?: string;
+  scopeSummary: string;
+}
+
+export interface AuthSessionUser {
+  id: string;
+  email: string;
+  name: string;
+  role: PortalRole;
+  branchId?: string;
+  linkedEntityId?: string;
+  mustChangePassword: boolean;
+  isDemo: boolean;
+  active: boolean;
+}
+
+export interface CouponCode {
+  id: string;
+  code: string;
+  description: string;
+  discountType: 'percent' | 'flat';
+  value: number;
+  applicableCourseIds: string[]; // empty means all courses
+  maxUses: number;
+  usedCount: number;
+  expiresAt: string;
+  active: boolean;
+  isDemo?: boolean;
+}
+
+export interface PriceChangeHistory {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  changedBy: string;
+  changedAt: string;
+  previousOriginalInr: number;
+  newOriginalInr: number;
+  previousDiscountedInr: number;
+  newDiscountedInr: number;
+  previousRegFeeInr: number;
+  newRegFeeInr: number;
+  previousGstPct: number;
+  newGstPct: number;
+  reason: string;
+  isDemo?: boolean;
+}
+
+export interface StaffTask {
+  id: string;
+  title: string;
+  description: string;
+  assignedToId: string;
+  assignedToName: string;
+  branchId: string;
+  category: 'admission' | 'support' | 'fee_followup' | 'operations' | 'academic';
+  priority: 'low' | 'medium' | 'high';
+  dueDate: string;
+  status: 'pending' | 'in_progress' | 'completed';
+  isDemo?: boolean;
+}
+
+export type ReadinessStatus =
+  | 'Fully Implemented'
+  | 'Partially Implemented'
+  | 'UI Only'
+  | 'Backend Missing'
+  | 'Integration Pending'
+  | 'Not Implemented'
+  | 'Tested and Verified';
+
+export interface SystemReadinessItem {
+  id: string;
+  module: string;
+  featureName: string;
+  inventoryBucket: 'Already implemented' | 'Partially implemented' | 'Missing' | 'Implemented but not properly connected' | 'Requires external integration';
+  status: ReadinessStatus;
+  backendConnected: boolean;
+  databaseConnected: boolean;
+  permissionEnforced: boolean;
+  integrationReady: boolean;
+  tested: boolean;
+  missingRequirements: string;
+}
+
+

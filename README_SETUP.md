@@ -39,9 +39,40 @@ All 20 enhancement modules are integrated directly into the existing Barista Bei
 - **Academics & Engagement**: Support Tickets (public replies & internal notes), Conflict-Detecting Timetable & Labs, Student Performance Analytics (printable reports), Question Bank (randomized previews), Feedback & Reviews (explicit consent + approval before public display), Placements & Careers, and Alumni Directory.
 - **System & Intelligence**: Idempotent Automation Engine, WhatsApp/Email/SMS Templates (honest provider status), Custom Roles & Permissions Matrix, Bulk CSV Import/Export with validation & duplicate detection, Audit Logs, Custom Dashboard Builder, Backup & Recovery Policy Tracker, and AI Business Intelligence reports.
 
+## Master Upgrade ERP Modules
+
+Integrated across **Admin**, **Trainer**, **Student**, and dedicated **Alumni** portals using shared `studentId`, `trainerId`, `courseId`, `batchId`, and `branchId` records with least-privilege RBAC rules deployed in `firestore.rules`:
+
+- **Barista Skill Passport** (`skillPassports`): Tracks all 9 core competencies with rubric criteria, trainer evaluations, automatic proficiency levels (`Foundation`, `Developing`, `Proficient`, `Master`), evidence labels, and expandable history.
+- **Practical Lab & Equipment Booking** (`labBookings`): Reserves espresso machines, grinders, brewing/milk stations, classrooms, and labs with live overlap conflict detection and Inventory maintenance warnings.
+- **Practical Video Assessment** (`videoAssessments`): Assigns and evaluates recorded tasks with written feedback and Approve / Reject / Request Reassessment workflows. Honors storage config honestly (`metadata_only` or `external_link`).
+- **Coffee Tasting & Cupping Management** (`cuppingSessions`, `tastingNotes`): Manages origin flights, sensory scoring (aroma, acidity, body, flavour, aftertaste → SCA-inspired 0–100 score), history, and side-by-side origin comparison charts.
+- **Deepened Operations & Intelligence**: Course & Branch Profitability tables in Finance, Stock Movements & Purchase Orders (`stockMovements`, `purchaseOrders`) in Inventory, Communication History (`commLogs`) in Messaging, unified **Analytics Hub** with filters & CSV/PDF exports, all 12 seeded RBAC roles, and expanded AI Management Assistant snapshot covering 7 core executive questions.
+
+### Automated Verification
+
+Run the ERP workflow and Phase 2 security/pricing assertions locally with:
+```bash
+npx tsx scripts/test-workflows.ts && npx tsx scripts/test-erp-auth.ts
+```
+
+## Final ERP Upgrade: 6-Role Auth, Pricing Engine, Staff & Branch Portals
+
+- **Independent Role Login Routes**: `/login/super-admin`, `/login/admin`, `/login/teacher`, `/login/staff`, `/login/student`, `/login/branch-manager`.
+  - Passwords are salted and hashed with `scrypt` and verified using `crypto.timingSafeEqual`.
+  - Sessions use HMAC-SHA256 signed Bearer tokens held **strictly in React memory** (never `localStorage`/`sessionStorage`), with 8-hour expiry, server revocation on logout/role-switch, and rate limiting on login/bootstrap/reset routes.
+  - No passwords are hardcoded in source code. Configure `DEMO_PORTAL_PASSWORD` in server environment secrets before launching, **or** claim/initialize the 6 demo accounts once via the inline **First-Run Security Setup** form on any `/login/*` page (automatically locks once initialized).
+  - Password reset honestly checks SMTP configuration; when SMTP is unset, a demo-only reset code is shown for demo accounts.
+- **Course & Pricing Management** (`Admin → Course & Pricing`): Fixed, promotional, corporate, and branch-specific pricing, promo coupons, registration fee, GST %, installment plans, capacity, publish/unpublish/archive lifecycle, Live Invoice Simulator, and immutable **Pricing History** (existing student invoices are never retroactively mutated). Live pricing is displayed on the public catalog and course detail pages.
+- **Staff Portal** (`/portal/staff`): Dedicated portal for tasks, inquiries/follow-ups, quick student registration, manual fee logs, support tickets, announcements, work schedule, attendance, and leave requests.
+- **Branch Manager Portal** (`/portal/branch-manager`): Strictly branch-scoped dashboard for students, trainers, staff, batches, schedules, inventory, equipment health, expenses, revenue, and CSV reports.
+- **Demo Mode & Guided Walkthroughs** (`Admin → Demo Mode & Tours`): Authorized role directory, one-click role switching via `/api/auth/demo-switch`, 6 end-to-end walkthrough journeys, and **Reset Demo Data Only** (preserves non-demo records).
+- **Functional Audit & System Readiness** (`Super Admin → System Readiness`): Honest module-by-module audit with live server authorization probes (`/api/admin/overview-check`, `/api/branch/overview-check`) and CSV export.
+
 ## Required Credentials (`.env.example`)
 
 Configure these server-side environment secrets before enabling live billing, messaging, or large video storage:
+- **Demo Portal Auth**: `DEMO_PORTAL_PASSWORD` (optional; or claim once via first-run setup)
 - **Payments**: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
 - **Email**: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
 - **WhatsApp / SMS**: `WHATSAPP_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `SMS_API_KEY`

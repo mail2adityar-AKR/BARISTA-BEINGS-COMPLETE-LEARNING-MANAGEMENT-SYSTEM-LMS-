@@ -25,7 +25,10 @@ import {
 
 type PublicPage = 'home' | 'courses' | 'course_detail' | 'methodology' | 'trainers' | 'verify' | 'inquiry';
 
-export const PublicSite: React.FC<{ onOpenPortal: () => void }> = ({ onOpenPortal }) => {
+export const PublicSite: React.FC<{
+  onOpenPortal: () => void;
+  onOpenRoleLogin?: (slug?: 'super-admin' | 'admin' | 'teacher' | 'staff' | 'student' | 'branch-manager') => void;
+}> = ({ onOpenPortal, onOpenRoleLogin }) => {
   const {
     courses,
     categories,
@@ -175,9 +178,19 @@ export const PublicSite: React.FC<{ onOpenPortal: () => void }> = ({ onOpenPorta
             </button>
           </nav>
 
-          <button onClick={onOpenPortal} className={btnPrimaryCls}>
-            Open LMS Portal
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenRoleLogin && (
+              <button
+                onClick={() => onOpenRoleLogin('student')}
+                className="hidden sm:inline-flex text-xs font-medium text-[#4a3325] hover:text-[#9b5927] px-2 py-1.5 whitespace-nowrap"
+              >
+                Role Login
+              </button>
+            )}
+            <button onClick={onOpenPortal} className={btnPrimaryCls}>
+              Open LMS Portal
+            </button>
+          </div>
         </div>
         {/* Mobile nav strip (kept compact under 15% cap) */}
         <div className="md:hidden border-t border-[#efe8dc] px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium text-[#4a3325]">
@@ -298,7 +311,16 @@ export const PublicSite: React.FC<{ onOpenPortal: () => void }> = ({ onOpenPorta
                       </div>
                       <div className="pt-4 mt-4 border-t border-[#efe8dc] flex items-center justify-between text-xs">
                         <span className="text-[#664935] tabular-nums">{course.duration}</span>
-                        <span className="font-semibold text-[#211610] tabular-nums">{formatInr(course.feeInr)}</span>
+                        <span className="text-right tabular-nums">
+                          {(course.originalPriceInr ?? course.feeInr) > (course.discountedPriceInr ?? course.feeInr) && (
+                            <span className="line-through text-[#8f7968] mr-1.5 font-normal">
+                              {formatInr(course.originalPriceInr ?? course.feeInr)}
+                            </span>
+                          )}
+                          <span className="font-semibold text-[#211610]">
+                            {formatInr(course.discountedPriceInr ?? course.feeInr)}
+                          </span>
+                        </span>
                       </div>
                     </div>
                   </button>
@@ -533,9 +555,16 @@ export const PublicSite: React.FC<{ onOpenPortal: () => void }> = ({ onOpenPorta
                       </div>
                     </div>
                     <div className="px-5 py-4 border-t border-[#efe8dc] bg-[#f8f4ee]/60 flex items-center justify-between gap-3">
-                      <span className="font-display text-lg font-semibold text-[#211610] tabular-nums">
-                        {formatInr(course.feeInr)}
-                      </span>
+                      <div className="tabular-nums">
+                        {(course.originalPriceInr ?? course.feeInr) > (course.discountedPriceInr ?? course.feeInr) && (
+                          <span className="text-xs line-through text-[#8f7968] block">
+                            {formatInr(course.originalPriceInr ?? course.feeInr)}
+                          </span>
+                        )}
+                        <span className="font-display text-lg font-semibold text-[#211610]">
+                          {formatInr(course.discountedPriceInr ?? course.feeInr)}
+                        </span>
+                      </div>
                       <button onClick={() => openCourse(course)} className={btnPrimaryCls}>
                         View Details
                       </button>
@@ -641,10 +670,40 @@ export const PublicSite: React.FC<{ onOpenPortal: () => void }> = ({ onOpenPorta
               {/* Right Column: Fee Summary + Embedded Inquiry Form */}
               <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
                 <div className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
-                  <p className="text-xs text-[#664935]">Course Fee (Excl. GST where applicable)</p>
-                  <p className="font-display text-3xl font-semibold text-[#211610] tabular-nums mt-1">
-                    {formatInr(activeCourse.feeInr)}
+                  <p className="text-xs text-[#664935]">
+                    Course Fee (Excl. {activeCourse.gstPct ?? 18}% GST)
                   </p>
+                  <div className="flex items-baseline gap-2.5 mt-1">
+                    <p className="font-display text-3xl font-semibold text-[#211610] tabular-nums">
+                      {formatInr(activeCourse.discountedPriceInr ?? activeCourse.feeInr)}
+                    </p>
+                    {(activeCourse.originalPriceInr ?? activeCourse.feeInr) > (activeCourse.discountedPriceInr ?? activeCourse.feeInr) && (
+                      <>
+                        <span className="text-sm line-through text-[#8f7968] tabular-nums">
+                          {formatInr(activeCourse.originalPriceInr ?? activeCourse.feeInr)}
+                        </span>
+                        <span className="text-xs font-semibold text-[#1c6b3a]">
+                          {Math.round(
+                            (((activeCourse.originalPriceInr ?? activeCourse.feeInr) -
+                              (activeCourse.discountedPriceInr ?? activeCourse.feeInr)) /
+                              (activeCourse.originalPriceInr ?? activeCourse.feeInr)) *
+                              100,
+                          )}
+                          % off
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {(activeCourse.registrationFeeInr ?? 0) > 0 && (
+                    <p className="text-xs text-[#664935] mt-1 tabular-nums">
+                      + {formatInr(activeCourse.registrationFeeInr ?? 0)} registration fee
+                    </p>
+                  )}
+                  {activeCourse.installmentPlan && (
+                    <p className="text-xs text-[#9b5927] mt-1.5 font-medium">
+                      Installments: {activeCourse.installmentPlan}
+                    </p>
+                  )}
                   <div className="mt-4 pt-4 border-t border-[#efe8dc] space-y-2 text-xs text-[#4a3325]">
                     <div className="flex justify-between"><span>Lead Trainer</span><span className="font-medium text-[#211610]">{activeCourse.trainerName}</span></div>
                     <div className="flex justify-between"><span>Min Attendance</span><span className="font-medium tabular-nums text-[#211610]">{activeCourse.minAttendancePct}%</span></div>

@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CheckSquare,
   ClipboardCheck,
+  Coffee,
   CreditCard,
   DatabaseBackup,
   Download,
@@ -38,6 +39,7 @@ import {
   Upload,
   UserCheck,
   Users,
+  Video,
   Wallet,
   Zap,
 } from 'lucide-react';
@@ -106,10 +108,21 @@ import {
   MessagingTemplatesView,
   RolesPermissionsView,
 } from '../business/SystemIntelligenceViews';
+import {
+  CuppingView,
+  LabBookingView,
+  SkillPassportView,
+  VideoAssessmentsView,
+} from '../business/PracticalErpViews';
+import { AnalyticsHubView } from '../business/AnalyticsHubView';
+import { CoursePricingView } from '../business/CoursePricingView';
+import { DemoModeView } from '../business/DemoModeView';
+import { SystemReadinessView } from '../business/SystemReadinessView';
 import { NavItem, PortalShell } from './PortalShell';
 
 const NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Overview' },
+  { id: 'analytics_hub', label: 'Analytics Hub', icon: BarChart3, group: 'Overview' },
   { id: 'ai_bi', label: 'AI BI Reports', icon: Sparkles, group: 'Overview' },
 
   { id: 'crm', label: 'CRM & Pipeline', icon: Target, group: 'Business Operations' },
@@ -121,11 +134,16 @@ const NAV: NavItem[] = [
   { id: 'students', label: 'Students', icon: Users, group: 'Core LMS' },
   { id: 'trainers', label: 'Trainers', icon: UserCheck, group: 'Core LMS' },
   { id: 'courses', label: 'Courses', icon: BookOpen, group: 'Core LMS' },
+  { id: 'course_pricing', label: 'Course & Pricing', icon: CreditCard, group: 'Core LMS' },
   { id: 'categories', label: 'Categories', icon: FolderKanban, group: 'Core LMS' },
   { id: 'curriculum', label: 'Curriculum', icon: ListTree, group: 'Core LMS' },
   { id: 'batches', label: 'Batches', icon: Layers, group: 'Core LMS' },
   { id: 'schedule', label: 'Class Schedule', icon: CalendarDays, group: 'Core LMS' },
   { id: 'timetable', label: 'Timetable & Labs', icon: CalendarClock, group: 'Core LMS' },
+  { id: 'skill_passport', label: 'Skill Passport', icon: ShieldCheck, group: 'Core LMS' },
+  { id: 'lab_bookings', label: 'Lab & Gear Booking', icon: CalendarClock, group: 'Core LMS' },
+  { id: 'video_assessments', label: 'Video Assessments', icon: Video, group: 'Core LMS' },
+  { id: 'cupping', label: 'Coffee Cupping', icon: Coffee, group: 'Core LMS' },
   { id: 'inquiries', label: 'Admission Inquiries', icon: Inbox, group: 'Core LMS' },
   { id: 'attendance', label: 'Attendance', icon: CheckSquare, group: 'Core LMS' },
   { id: 'assignments', label: 'Assignments', icon: FileText, group: 'Core LMS' },
@@ -150,12 +168,18 @@ const NAV: NavItem[] = [
   { id: 'audit_logs', label: 'Audit Logs', icon: History, group: 'System & Data' },
   { id: 'dashboard_builder', label: 'Dashboard Builder', icon: SlidersHorizontal, group: 'System & Data' },
   { id: 'backups', label: 'Backup & Recovery', icon: DatabaseBackup, group: 'System & Data' },
+  { id: 'staff_tasks', label: 'Staff Tasks', icon: CheckSquare, group: 'System & Data' },
+  { id: 'demo_mode', label: 'Demo Mode & Tours', icon: Sparkles, group: 'System & Data' },
+  { id: 'system_readiness', label: 'System Readiness', icon: ShieldCheck, group: 'System & Data' },
   { id: 'settings', label: 'Settings', icon: SettingsIcon, group: 'System & Data' },
 ];
 
 const CHART_COLORS = ['#211610', '#9b5927', '#664935', '#c7b8a0', '#b87039'];
 
-export const AdminPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBackToPublic }) => {
+export const AdminPortal: React.FC<{ onBackToPublic: () => void; isSuperAdminView?: boolean }> = ({
+  onBackToPublic,
+  isSuperAdminView = true,
+}) => {
   const {
     categories,
     courses,
@@ -184,10 +208,13 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBackTo
     branches,
     crmLeads,
     expenses,
+    staff,
+    staffTasks,
     inventory,
     tickets,
     dashboardWidgets,
     dashboardDateRange,
+    upsertStaffTask,
     upsertCategory,
     deleteCategory,
     upsertCourse,
@@ -417,11 +444,17 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBackTo
     }
   };
 
+  const visibleNav = isSuperAdminView ? NAV : NAV.filter((n) => n.id !== 'system_readiness');
+
   return (
     <PortalShell
-      portalTitle="Super Admin Portal"
-      portalSubtitle="Barista Beings Academy Operations (Demo records labeled)"
-      navItems={NAV}
+      portalTitle={isSuperAdminView ? 'Super Admin Portal' : 'Institute Admin Portal'}
+      portalSubtitle={
+        isSuperAdminView
+          ? 'Organization-wide Barista Beings ERP & System Readiness'
+          : 'Barista Beings Academy Operations (All 25+ modules)'
+      }
+      navItems={visibleNav}
       activeSection={section}
       onSelectSection={setSection}
       onBackToPublic={onBackToPublic}
@@ -432,16 +465,26 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBackTo
         const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
         const convertedLeads = crmLeads.filter((l) => l.stage === 'admission_confirmed').length;
         const convRate = crmLeads.length ? Math.round((convertedLeads / crmLeads.length) * 100) : 0;
+        const totalExpenses = expenses.reduce((a, e) => a + e.amountInr, 0);
+        const completionPct = students.length
+          ? Math.round(students.reduce((a, s) => a + s.progressPct, 0) / students.length)
+          : 0;
 
         const renderWidget = (id: string) => {
           switch (id) {
             case 'kpis':
               return (
-                <div key="kpis" className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <StatTile label="Total Students" value={students.length} sublabel={`${kpis.activeStudents} active · ${kpis.completed} completed`} />
-                  <StatTile label="Courses & Trainers" value={`${courses.length} / ${trainers.length}`} sublabel={`${kpis.activeBatches} active · ${kpis.upcomingBatches} upcoming batches`} />
-                  <StatTile label="Revenue Collected" value={formatInr(kpis.revenuePaid)} sublabel={`${formatInr(kpis.revenuePending)} pending balance`} />
-                  <StatTile label="Certificates & Inquiries" value={`${kpis.issuedCerts} / ${kpis.openInquiries}`} sublabel="Issued certs · Open inquiries" />
+                <div key="kpis" className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                  <StatTile label="Total Students" value={students.length} sublabel={`${kpis.activeStudents} active`} />
+                  <StatTile label="Active Students" value={kpis.activeStudents} sublabel={`${kpis.completed} completed`} />
+                  <StatTile label="Trainers / Staff" value={`${trainers.length} / ${staff.length}`} sublabel="Faculty & operations" />
+                  <StatTile label="Courses" value={courses.length} sublabel={`${branches.length} branches`} />
+                  <StatTile label="Batches" value={batches.length} sublabel={`${kpis.activeBatches} active · ${kpis.upcomingBatches} upcoming`} />
+                  <StatTile label="New Admissions" value={kpis.openInquiries} sublabel={`${convertedLeads} CRM confirmed`} />
+                  <StatTile label="Total Revenue" value={formatInr(kpis.revenuePaid)} sublabel="Collected fees" />
+                  <StatTile label="Pending Payments" value={formatInr(kpis.revenuePending)} sublabel="Outstanding balance" />
+                  <StatTile label="Total Expenses" value={formatInr(totalExpenses)} sublabel={`Net ${formatInr(kpis.revenuePaid - totalExpenses)}`} />
+                  <StatTile label="Avg Completion / Certs" value={`${completionPct}%`} sublabel={`${kpis.issuedCerts} certs issued`} />
                 </div>
               );
             case 'crm_funnel':
@@ -592,6 +635,56 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBackTo
       {section === 'dashboard_builder' && <DashboardBuilderView />}
       {section === 'backups' && <BackupRecoveryView />}
       {section === 'ai_bi' && <AiBiView />}
+      {section === 'analytics_hub' && <AnalyticsHubView />}
+      {section === 'course_pricing' && <CoursePricingView />}
+      {section === 'demo_mode' && <DemoModeView />}
+      {section === 'system_readiness' && isSuperAdminView && <SystemReadinessView />}
+      {section === 'staff_tasks' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-[#211610]">Staff Task Assignment</h2>
+              <p className="text-xs text-[#664935]">Shared live with the dedicated Staff Portal (/login/staff).</p>
+            </div>
+            <button
+              onClick={() =>
+                upsertStaffTask({
+                  id: `tsk-${Date.now()}`,
+                  title: 'Verify new batch welcome emails',
+                  description: 'Confirm fee status and orientation timing for upcoming students.',
+                  assignedToId: 'stf-3',
+                  assignedToName: 'Ananya Joshi',
+                  branchId: 'br-mum',
+                  category: 'operations',
+                  priority: 'medium',
+                  dueDate: '2027-01-12',
+                  status: 'pending',
+                  isDemo: true,
+                })
+              }
+              className={btnPrimaryCls}
+            >
+              <Plus className="w-4 h-4" />
+              Assign Sample Task
+            </button>
+          </div>
+          <div className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl divide-y divide-[#efe8dc]">
+            {staffTasks.map((t) => (
+              <div key={t.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="font-semibold text-sm text-[#211610]">{t.title}</p>
+                  <p className="text-[#664935] mt-0.5">{t.assignedToName} · Due {formatDateShort(t.dueDate)} · {t.priority}</p>
+                </div>
+                <StatusLabel value={t.status} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {section === 'skill_passport' && <SkillPassportView mode="admin" trainerName={user?.displayName || 'Super Admin'} />}
+      {section === 'lab_bookings' && <LabBookingView actorRole="trainer" actorId="admin" actorName={user?.displayName || 'Super Admin'} />}
+      {section === 'video_assessments' && <VideoAssessmentsView mode="admin" trainerName={user?.displayName || 'Super Admin'} />}
+      {section === 'cupping' && <CuppingView mode="admin" trainerName={user?.displayName || 'Super Admin'} />}
 
       {section === 'students' && (
         <div className="space-y-4">

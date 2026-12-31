@@ -4,19 +4,23 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  CalendarClock,
   CalendarOff,
   CheckSquare,
   ClipboardCheck,
+  Coffee,
   FileText,
   FolderOpen,
   LayoutDashboard,
   Layers,
   LifeBuoy,
   Plus,
+  ShieldCheck,
   Star,
   TrendingUp,
   User,
   Users,
+  Video,
 } from 'lucide-react';
 import { useLms } from '../../context/LmsContext';
 import { formatDateShort, slugifyId } from '../../lib/validation';
@@ -33,6 +37,12 @@ import {
   StatusLabel,
 } from '../common/UiPrimitives';
 import { FeedbackView, PerformanceAnalyticsView, TicketsView } from '../business/AcademicEngagementViews';
+import {
+  CuppingView,
+  LabBookingView,
+  SkillPassportView,
+  VideoAssessmentsView,
+} from '../business/PracticalErpViews';
 import { NavItem, PortalShell } from './PortalShell';
 
 const NAV: NavItem[] = [
@@ -41,9 +51,13 @@ const NAV: NavItem[] = [
   { id: 'batches', label: 'My Batches', icon: Layers },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'schedule', label: 'Class Schedule', icon: CalendarDays },
+  { id: 'lab_bookings', label: 'Lab & Gear Booking', icon: CalendarClock },
   { id: 'attendance', label: 'Attendance', icon: CheckSquare },
   { id: 'assignments', label: 'Assignments', icon: FileText },
   { id: 'practicals', label: 'Practical Assessments', icon: ClipboardCheck },
+  { id: 'skill_passport', label: 'Skill Passport', icon: ShieldCheck },
+  { id: 'video_assessments', label: 'Video Assessments', icon: Video },
+  { id: 'cupping', label: 'Coffee Cupping', icon: Coffee },
   { id: 'performance', label: 'Performance Comments', icon: TrendingUp },
   { id: 'results', label: 'Results', icon: Award },
   { id: 'resources', label: 'Learning Resources', icon: FolderOpen },
@@ -593,6 +607,10 @@ export const TrainerPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
       {section === 'performance' && <PerformanceAnalyticsView />}
       {section === 'feedback' && <FeedbackView />}
       {section === 'tickets' && <TicketsView actorName={activeTrainer?.name || 'Trainer'} actorRole="trainer" />}
+      {section === 'skill_passport' && <SkillPassportView mode="trainer" trainerId={activeTrainer?.id} trainerName={activeTrainer?.name} />}
+      {section === 'lab_bookings' && <LabBookingView actorRole="trainer" actorId={activeTrainer?.id} actorName={activeTrainer?.name} />}
+      {section === 'video_assessments' && <VideoAssessmentsView mode="trainer" trainerId={activeTrainer?.id} trainerName={activeTrainer?.name} />}
+      {section === 'cupping' && <CuppingView mode="trainer" trainerId={activeTrainer?.id} trainerName={activeTrainer?.name} studentId={activeTrainer?.id} studentName={activeTrainer?.name} />}
 
       {section === 'leaves' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

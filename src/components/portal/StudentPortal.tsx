@@ -5,8 +5,10 @@ import {
   BookOpen,
   Briefcase,
   CalendarCheck,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  Coffee,
   CreditCard,
   FileText,
   FolderOpen,
@@ -15,8 +17,10 @@ import {
   LayoutDashboard,
   LifeBuoy,
   PlayCircle,
+  ShieldCheck,
   Star,
   User,
+  Video,
 } from 'lucide-react';
 import { useLms } from '../../context/LmsContext';
 import { formatDateShort, formatInr, slugifyId } from '../../lib/validation';
@@ -34,6 +38,12 @@ import {
   StatusLabel,
 } from '../common/UiPrimitives';
 import { AlumniView, CareersView, FeedbackView, TicketsView } from '../business/AcademicEngagementViews';
+import {
+  CuppingView,
+  LabBookingView,
+  SkillPassportView,
+  VideoAssessmentsView,
+} from '../business/PracticalErpViews';
 import { NavItem, PortalShell } from './PortalShell';
 
 const NAV: NavItem[] = [
@@ -43,6 +53,10 @@ const NAV: NavItem[] = [
   { id: 'assignments', label: 'My Assignments', icon: FileText },
   { id: 'quizzes', label: 'Quizzes & Exams', icon: HelpCircle },
   { id: 'practicals', label: 'Practical Assessments', icon: ClipboardCheck },
+  { id: 'skill_passport', label: 'My Skill Passport', icon: ShieldCheck },
+  { id: 'lab_bookings', label: 'Book Lab / Equipment', icon: CalendarClock },
+  { id: 'video_assessments', label: 'Video Assessments', icon: Video },
+  { id: 'cupping', label: 'Coffee Cupping', icon: Coffee },
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { id: 'payments', label: 'My Payments', icon: CreditCard },
   { id: 'certificates', label: 'My Certificates', icon: Award },
@@ -517,6 +531,10 @@ export const StudentPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
       {section === 'alumni' && <AlumniView />}
       {section === 'feedback' && <FeedbackView studentMode studentName={activeStudent?.fullName || 'Learner'} />}
       {section === 'tickets' && <TicketsView actorName={activeStudent?.fullName || 'Learner'} actorRole="student" restrictToUser={activeStudent?.fullName} />}
+      {section === 'skill_passport' && <SkillPassportView mode="student" studentId={activeStudent?.id} />}
+      {section === 'lab_bookings' && <LabBookingView actorRole="student" actorId={activeStudent?.id} actorName={activeStudent?.fullName} />}
+      {section === 'video_assessments' && <VideoAssessmentsView mode="student" studentId={activeStudent?.id} />}
+      {section === 'cupping' && <CuppingView mode="student" studentId={activeStudent?.id} studentName={activeStudent?.fullName} />}
 
       {section === 'notifications' && (
         <div className="space-y-3">

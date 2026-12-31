@@ -67,6 +67,23 @@ import {
   DEMO_VENDOR_PAYMENTS,
 } from '../data/businessDemoData';
 import {
+  COMPLETE_12_ROLES,
+  DEMO_COMM_LOGS,
+  DEMO_CUPPING_SESSIONS,
+  DEMO_LAB_BOOKINGS,
+  DEMO_PURCHASE_ORDERS,
+  DEMO_SKILL_PASSPORTS,
+  DEMO_STOCK_MOVEMENTS,
+  DEMO_TASTING_NOTES,
+  DEMO_VIDEO_ASSESSMENTS,
+} from '../data/erpDemoData';
+import {
+  DEMO_COUPONS,
+  DEMO_PRICE_HISTORY,
+  DEMO_STAFF_TASKS,
+  INITIAL_SYSTEM_READINESS,
+} from '../data/erpPhase2Data';
+import {
   AcademySettings,
   AdmissionInquiry,
   AlumniProfile,
@@ -75,6 +92,7 @@ import {
   AssignmentSubmission,
   AttendanceRecord,
   AuditLog,
+  AuthSessionUser,
   AutomationRule,
   BackupRecord,
   Batch,
@@ -82,9 +100,12 @@ import {
   Category,
   Certificate,
   ClassSchedule,
+  CommunicationLog,
+  CouponCode,
   Course,
   CourseModule,
   CrmLead,
+  CuppingSession,
   CustomRole,
   DashboardWidgetConfig,
   Employer,
@@ -97,32 +118,43 @@ import {
   InventoryItem,
   JobApplication,
   JobPosting,
+  LabBooking,
   LeaveRequest,
   Lesson,
   MessageTemplate,
   Payment,
   PayrollRecord,
+  PortalRole,
   PracticalAssessment,
+  PriceChangeHistory,
+  PurchaseOrder,
   QuestionBankItem,
   Quiz,
   QuizAttempt,
   ResourceMeta,
+  RoleDirectoryEntry,
+  SkillPassportEntry,
   StaffMember,
+  StaffTask,
+  StockMovement,
   Student,
   Supplier,
   SupportTicket,
+  SystemReadinessItem,
+  TastingNote,
   TicketReply,
   TrainerPrivate,
   TrainerPublic,
   TrainingRoom,
   UserRole,
   VendorPayment,
+  VideoAssessment,
 } from '../types/lms';
 
 const WIDGETS_STORAGE_KEY = 'bb_lms_dashboard_widgets_v1';
 const DATE_RANGE_STORAGE_KEY = 'bb_lms_dashboard_range_v1';
 
-export type PortalView = 'admin' | 'trainer' | 'student';
+export type PortalView = 'super_admin' | 'admin' | 'trainer' | 'staff' | 'branch_manager' | 'student' | 'alumni';
 
 interface ToastState {
   id: number;
@@ -278,6 +310,53 @@ interface LmsContextValue {
   createBackupRequest: (item: BackupRecord) => Promise<void>;
   saveDashboardWidgets: (next: DashboardWidgetConfig[], range?: string) => void;
   resetDashboardWidgets: () => void;
+
+  // Master Upgrade ERP state
+  skillPassports: SkillPassportEntry[];
+  labBookings: LabBooking[];
+  videoAssessments: VideoAssessment[];
+  cuppingSessions: CuppingSession[];
+  tastingNotes: TastingNote[];
+  stockMovements: StockMovement[];
+  purchaseOrders: PurchaseOrder[];
+  commLogs: CommunicationLog[];
+
+  // Master Upgrade ERP actions
+  upsertSkillPassport: (item: SkillPassportEntry) => Promise<void>;
+  upsertLabBooking: (item: LabBooking) => Promise<void>;
+  checkLabBookingConflicts: (draft: { id?: string; resourceId: string; date: string; startTime: string; endTime: string }) => string[];
+  upsertVideoAssessment: (item: VideoAssessment) => Promise<void>;
+  upsertCuppingSession: (item: CuppingSession) => Promise<void>;
+  upsertTastingNote: (item: TastingNote) => Promise<void>;
+  recordStockMovement: (item: StockMovement) => Promise<void>;
+  upsertPurchaseOrder: (item: PurchaseOrder) => Promise<void>;
+  logCommunication: (item: CommunicationLog) => Promise<void>;
+
+  // Phase 2 ERP: 6-role independent auth (token strictly in React memory), Pricing, Staff Tasks, Readiness
+  authToken: string | null;
+  sessionUser: AuthSessionUser | null;
+  roleDirectory: RoleDirectoryEntry[];
+  authInitialized: boolean;
+  envPasswordConfigured: boolean;
+  coupons: CouponCode[];
+  pricingHistory: PriceChangeHistory[];
+  staffTasks: StaffTask[];
+  readinessItems: SystemReadinessItem[];
+  refreshAuthStatus: () => Promise<void>;
+  bootstrapPortalAccounts: (password: string, requireChangeOnFirstLogin?: boolean) => Promise<{ ok: boolean; error?: string }>;
+  loginPortal: (email: string, password: string, expectedRole?: PortalRole) => Promise<{ ok: boolean; user?: AuthSessionUser; error?: string; needsBootstrap?: boolean }>;
+  logoutPortal: () => Promise<void>;
+  changePortalPassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+  switchDemoPortalRole: (targetRole: PortalRole) => Promise<{ ok: boolean; user?: AuthSessionUser; error?: string }>;
+  requestPasswordReset: (email: string) => Promise<{ ok: boolean; message: string; emailSent?: boolean; demoResetCode?: string; error?: string }>;
+  confirmPasswordReset: (token: string, newPassword: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
+  upsertCoupon: (item: CouponCode) => Promise<void>;
+  deleteCoupon: (id: string) => Promise<void>;
+  updateCourseWithPricing: (nextCourse: Course, reason: string, changedBy?: string) => Promise<void>;
+  upsertStaffTask: (item: StaffTask) => Promise<void>;
+  deleteStaffTask: (id: string) => Promise<void>;
+  updateReadinessItem: (item: SystemReadinessItem) => void;
+  resetLocalDemoData: () => void;
 }
 
 const LmsContext = createContext<LmsContextValue | null>(null);
@@ -340,9 +419,29 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [alumni, setAlumni] = useState<AlumniProfile[]>(DEMO_ALUMNI);
   const [automations, setAutomations] = useState<AutomationRule[]>(DEMO_AUTOMATIONS);
   const [messageTemplates, setMessageTemplates] = useState<MessageTemplate[]>(DEMO_TEMPLATES);
-  const [customRoles, setCustomRoles] = useState<CustomRole[]>(DEMO_CUSTOM_ROLES);
+  const [customRoles, setCustomRoles] = useState<CustomRole[]>(COMPLETE_12_ROLES);
   const [importHistory, setImportHistory] = useState<ImportHistoryItem[]>(DEMO_IMPORT_HISTORY);
   const [backups, setBackups] = useState<BackupRecord[]>(DEMO_BACKUPS);
+  const [skillPassports, setSkillPassports] = useState<SkillPassportEntry[]>(DEMO_SKILL_PASSPORTS);
+  const [labBookings, setLabBookings] = useState<LabBooking[]>(DEMO_LAB_BOOKINGS);
+  const [videoAssessments, setVideoAssessments] = useState<VideoAssessment[]>(DEMO_VIDEO_ASSESSMENTS);
+  const [cuppingSessions, setCuppingSessions] = useState<CuppingSession[]>(DEMO_CUPPING_SESSIONS);
+  const [tastingNotes, setTastingNotes] = useState<TastingNote[]>(DEMO_TASTING_NOTES);
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>(DEMO_STOCK_MOVEMENTS);
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(DEMO_PURCHASE_ORDERS);
+  const [commLogs, setCommLogs] = useState<CommunicationLog[]>(DEMO_COMM_LOGS);
+
+  // Phase 2 ERP state — authToken stays strictly in React memory (never localStorage/sessionStorage)
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
+  const [roleDirectory, setRoleDirectory] = useState<RoleDirectoryEntry[]>([]);
+  const [authInitialized, setAuthInitialized] = useState<boolean>(false);
+  const [envPasswordConfigured, setEnvPasswordConfigured] = useState<boolean>(false);
+  const [coupons, setCoupons] = useState<CouponCode[]>(DEMO_COUPONS);
+  const [pricingHistory, setPricingHistory] = useState<PriceChangeHistory[]>(DEMO_PRICE_HISTORY);
+  const [staffTasks, setStaffTasks] = useState<StaffTask[]>(DEMO_STAFF_TASKS);
+  const [readinessItems, setReadinessItems] = useState<SystemReadinessItem[]>(INITIAL_SYSTEM_READINESS);
+
   const [dashboardWidgets, setDashboardWidgets] = useState<DashboardWidgetConfig[]>(() => {
     try {
       const saved = localStorage.getItem(WIDGETS_STORAGE_KEY);
@@ -363,7 +462,11 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
-  const isAdmin = userRole === 'super_admin' || userRole === 'admin';
+  const isAdmin =
+    userRole === 'super_admin' ||
+    userRole === 'admin' ||
+    sessionUser?.role === 'super_admin' ||
+    sessionUser?.role === 'admin';
 
   const notify = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
     const id = Date.now();
@@ -386,6 +489,24 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Ignore if offline during initial mount
       });
   }, []);
+
+  const refreshAuthStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/status');
+      const data = await res.json();
+      setAuthInitialized(Boolean(data?.initialized));
+      setEnvPasswordConfigured(Boolean(data?.envPasswordConfigured));
+      if (Array.isArray(data?.roles)) {
+        setRoleDirectory(data.roles as RoleDirectoryEntry[]);
+      }
+    } catch {
+      // keep previous status when offline
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAuthStatus();
+  }, [refreshAuthStatus]);
 
   // Firestore startup connectivity check
   useEffect(() => {
@@ -604,6 +725,34 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (allRoles.length) setCustomRoles(allRoles);
           if (allImports.length) setImportHistory(allImports);
           if (allBackups.length) setBackups(allBackups);
+
+          const [
+            allPassports,
+            allBookings,
+            allVideos,
+            allCuppings,
+            allNotes,
+            allMovements,
+            allPos,
+            allCommLogs,
+          ] = await Promise.all([
+            fetchCollectionSafe<SkillPassportEntry>('skillPassports', 200).catch(() => []),
+            fetchCollectionSafe<LabBooking>('labBookings', 150).catch(() => []),
+            fetchCollectionSafe<VideoAssessment>('videoAssessments', 150).catch(() => []),
+            fetchCollectionSafe<CuppingSession>('cuppingSessions', 100).catch(() => []),
+            fetchCollectionSafe<TastingNote>('tastingNotes', 200).catch(() => []),
+            fetchCollectionSafe<StockMovement>('stockMovements', 200).catch(() => []),
+            fetchCollectionSafe<PurchaseOrder>('purchaseOrders', 120).catch(() => []),
+            fetchCollectionSafe<CommunicationLog>('commLogs', 150).catch(() => []),
+          ]);
+          if (allPassports.length) setSkillPassports(allPassports);
+          if (allBookings.length) setLabBookings(allBookings);
+          if (allVideos.length) setVideoAssessments(allVideos);
+          if (allCuppings.length) setCuppingSessions(allCuppings);
+          if (allNotes.length) setTastingNotes(allNotes);
+          if (allMovements.length) setStockMovements(allMovements);
+          if (allPos.length) setPurchaseOrders(allPos);
+          if (allCommLogs.length) setCommLogs(allCommLogs);
         }
       }
     } finally {
@@ -1343,6 +1492,358 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     notify('Dashboard layout restored to defaults.', 'info');
   };
 
+  // ==================== MASTER UPGRADE ERP ACTIONS ====================
+
+  const upsertSkillPassport = async (item: SkillPassportEntry) => {
+    await persistOrLocal('skillPassports', item, setSkillPassports, `Updated skill passport: ${item.studentName} — ${item.skillName}`);
+    notify(`Skill "${item.skillName}" updated for ${item.studentName}.`, 'success');
+  };
+
+  const checkLabBookingConflicts = useCallback(
+    (draft: { id?: string; resourceId: string; date: string; startTime: string; endTime: string }) => {
+      const toMinutes = (hhmm: string) => {
+        const [h, m] = (hhmm || '00:00').split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      };
+      const dStart = toMinutes(draft.startTime);
+      const dEnd = toMinutes(draft.endTime);
+      const hits: string[] = [];
+      labBookings.forEach((b) => {
+        if (b.id === draft.id || b.status === 'cancelled' || b.date !== draft.date || b.resourceId !== draft.resourceId) return;
+        if (dStart < toMinutes(b.endTime) && toMinutes(b.startTime) < dEnd) {
+          hits.push(`Conflict with "${b.title}" (${b.reservedByName}, ${b.startTime}–${b.endTime})`);
+        }
+      });
+      return hits;
+    },
+    [labBookings],
+  );
+
+  const upsertLabBooking = async (item: LabBooking) => {
+    await persistOrLocal('labBookings', item, setLabBookings, `Lab booking ${item.status}: ${item.resourceName}`);
+    notify(`Booking for "${item.resourceName}" saved.`, 'success');
+  };
+
+  const upsertVideoAssessment = async (item: VideoAssessment) => {
+    await persistOrLocal('videoAssessments', item, setVideoAssessments, `Video assessment (${item.status}): ${item.title}`);
+    notify(`Video assessment "${item.title}" updated.`, 'success');
+  };
+
+  const upsertCuppingSession = async (item: CuppingSession) => {
+    await persistOrLocal('cuppingSessions', item, setCuppingSessions, `Saved cupping session ${item.title}`);
+    notify(`Cupping session "${item.title}" saved.`, 'success');
+  };
+
+  const upsertTastingNote = async (item: TastingNote) => {
+    await persistOrLocal('tastingNotes', item, setTastingNotes, `Tasting note logged for ${item.sessionTitle}`);
+    notify(`Tasting note saved (${item.overallScore.toFixed(1)}/100).`, 'success');
+  };
+
+  const recordStockMovement = async (item: StockMovement) => {
+    await persistOrLocal('stockMovements', item, setStockMovements, `Stock movement: ${item.itemName} (${item.quantityDelta})`);
+  };
+
+  const upsertPurchaseOrder = async (item: PurchaseOrder) => {
+    await persistOrLocal('purchaseOrders', item, setPurchaseOrders, `Purchase order ${item.poNumber} (${item.status})`, true);
+    notify(`Purchase order ${item.poNumber} saved.`, 'success');
+  };
+
+  const logCommunication = async (item: CommunicationLog) => {
+    await persistOrLocal('commLogs', item, setCommLogs);
+  };
+
+  // ==================== PHASE 2 ERP: AUTH, PRICING, TASKS, READINESS, DEMO RESET ====================
+
+  const portalForRole = (role: PortalRole): PortalView => {
+    if (role === 'super_admin') return 'super_admin';
+    if (role === 'admin') return 'admin';
+    if (role === 'teacher') return 'trainer';
+    if (role === 'staff') return 'staff';
+    if (role === 'branch_manager') return 'branch_manager';
+    return 'student';
+  };
+
+  const bootstrapPortalAccounts = async (password: string, requireChangeOnFirstLogin = false) => {
+    try {
+      const res = await fetch('/api/auth/bootstrap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password, requireChangeOnFirstLogin }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data?.error || 'Could not initialize accounts.' };
+      setAuthInitialized(true);
+      notify('All 6 role accounts initialized with hashed passwords.', 'success');
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Network error while initializing accounts.' };
+    }
+  };
+
+  const loginPortal = async (email: string, password: string, expectedRole?: PortalRole) => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, expectedRole }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return {
+          ok: false,
+          error: data?.error || 'Sign-in failed.',
+          needsBootstrap: Boolean(data?.needsBootstrap),
+        };
+      }
+      const nextUser = data.user as AuthSessionUser;
+      setAuthToken(data.token as string);
+      setSessionUser(nextUser);
+      setActivePortal(portalForRole(nextUser.role));
+      if (nextUser.linkedEntityId && nextUser.role === 'teacher') setPreviewTrainerId(nextUser.linkedEntityId);
+      if (nextUser.linkedEntityId && nextUser.role === 'student') setPreviewStudentId(nextUser.linkedEntityId);
+      notify(`Signed in as ${nextUser.name}.`, 'success');
+      return { ok: true, user: nextUser };
+    } catch {
+      return { ok: false, error: 'Unable to reach authentication server.' };
+    }
+  };
+
+  const logoutPortal = async () => {
+    const token = authToken;
+    setAuthToken(null);
+    setSessionUser(null);
+    if (token) {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    notify('Signed out securely.', 'info');
+  };
+
+  const changePortalPassword = async (currentPassword: string, newPassword: string) => {
+    if (!authToken) return { ok: false, error: 'You must be signed in to change your password.' };
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data?.error || 'Password update failed.' };
+      if (data.token) setAuthToken(data.token as string);
+      if (data.user) setSessionUser(data.user as AuthSessionUser);
+      notify('Password updated securely.', 'success');
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Network error while updating password.' };
+    }
+  };
+
+  const switchDemoPortalRole = async (targetRole: PortalRole) => {
+    if (!authToken) {
+      // Unauthenticated local preview fallback for public demo exploration
+      setActivePortal(portalForRole(targetRole));
+      notify(`Previewing ${targetRole.replace('_', ' ')} workspace.`, 'info');
+      return { ok: true };
+    }
+    try {
+      const res = await fetch('/api/auth/demo-switch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ targetRole }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data?.error || 'Role switch denied.', 'error');
+        return { ok: false, error: data?.error || 'Role switch denied.' };
+      }
+      const nextUser = data.user as AuthSessionUser;
+      setAuthToken(data.token as string);
+      setSessionUser(nextUser);
+      setActivePortal(portalForRole(nextUser.role));
+      if (nextUser.linkedEntityId && nextUser.role === 'teacher') setPreviewTrainerId(nextUser.linkedEntityId);
+      if (nextUser.linkedEntityId && nextUser.role === 'student') setPreviewStudentId(nextUser.linkedEntityId);
+      notify(`Switched demo session to ${nextUser.name}.`, 'success');
+      return { ok: true, user: nextUser };
+    } catch {
+      return { ok: false, error: 'Unable to switch role.' };
+    }
+  };
+
+  const requestPasswordReset = async (email: string) => {
+    try {
+      const res = await fetch('/api/auth/request-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, message: '', error: data?.error || 'Request failed.' };
+      return {
+        ok: true,
+        message: data.message as string,
+        emailSent: Boolean(data.emailSent),
+        demoResetCode: data.demoResetCode as string | undefined,
+      };
+    } catch {
+      return { ok: false, message: '', error: 'Network error requesting reset.' };
+    }
+  };
+
+  const confirmPasswordReset = async (token: string, newPassword: string) => {
+    try {
+      const res = await fetch('/api/auth/confirm-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data?.error || 'Could not reset password.' };
+      return { ok: true, message: data.message as string };
+    } catch {
+      return { ok: false, error: 'Network error confirming reset.' };
+    }
+  };
+
+  const upsertCoupon = async (item: CouponCode) => {
+    await persistOrLocal('coupons', item, setCoupons, `Saved coupon ${item.code}`, true);
+    notify(`Coupon "${item.code}" saved.`, 'success');
+  };
+  const deleteCoupon = async (id: string) => {
+    await deleteOrLocal('coupons', id, setCoupons, 'Deleted coupon');
+    notify('Coupon removed.', 'info');
+  };
+
+  const updateCourseWithPricing = async (nextCourse: Course, reason: string, changedBy?: string) => {
+    const prev = courses.find((c) => c.id === nextCourse.id);
+    const effectiveFee = nextCourse.discountedPriceInr ?? nextCourse.feeInr;
+    const orig = nextCourse.originalPriceInr ?? effectiveFee;
+    const discountPct = orig > 0 && effectiveFee < orig ? Math.round(((orig - effectiveFee) / orig) * 100) : 0;
+    const finalCourse: Course = {
+      ...nextCourse,
+      feeInr: effectiveFee,
+      originalPriceInr: orig,
+      discountedPriceInr: effectiveFee,
+      discountPct,
+      published: nextCourse.courseStatus ? nextCourse.courseStatus === 'published' : nextCourse.published,
+    };
+
+    // Never silently mutate existing student invoices (`payments`). Append immutable Pricing History instead.
+    if (
+      prev &&
+      ((prev.originalPriceInr ?? prev.feeInr) !== (finalCourse.originalPriceInr ?? finalCourse.feeInr) ||
+        (prev.discountedPriceInr ?? prev.feeInr) !== (finalCourse.discountedPriceInr ?? finalCourse.feeInr) ||
+        (prev.registrationFeeInr ?? 0) !== (finalCourse.registrationFeeInr ?? 0) ||
+        (prev.gstPct ?? 18) !== (finalCourse.gstPct ?? 18))
+    ) {
+      const historyEntry: PriceChangeHistory = {
+        id: `ph-${Date.now()}`,
+        courseId: finalCourse.id,
+        courseTitle: finalCourse.title,
+        changedBy: changedBy || sessionUser?.name || user?.email || 'Admin',
+        changedAt: new Date().toISOString(),
+        previousOriginalInr: prev.originalPriceInr ?? prev.feeInr,
+        newOriginalInr: finalCourse.originalPriceInr ?? finalCourse.feeInr,
+        previousDiscountedInr: prev.discountedPriceInr ?? prev.feeInr,
+        newDiscountedInr: finalCourse.discountedPriceInr ?? finalCourse.feeInr,
+        previousRegFeeInr: prev.registrationFeeInr ?? 0,
+        newRegFeeInr: finalCourse.registrationFeeInr ?? 0,
+        previousGstPct: prev.gstPct ?? 18,
+        newGstPct: finalCourse.gstPct ?? 18,
+        reason: reason.trim() || 'Manual pricing update via Course & Pricing Management.',
+        isDemo: true,
+      };
+      setPricingHistory((cur) => [historyEntry, ...cur]);
+    }
+
+    await persistOrLocal('courses', finalCourse, setCourses, `Updated course pricing: ${finalCourse.title}`, true);
+    notify(`Course "${finalCourse.title}" saved. Existing student invoices remain unchanged.`, 'success');
+  };
+
+  const upsertStaffTask = async (item: StaffTask) => {
+    await persistOrLocal('staffTasks', item, setStaffTasks, `Updated staff task: ${item.title}`);
+    notify(`Task "${item.title}" saved.`, 'success');
+  };
+  const deleteStaffTask = async (id: string) => {
+    await deleteOrLocal('staffTasks', id, setStaffTasks, 'Deleted staff task');
+    notify('Task removed.', 'info');
+  };
+
+  const updateReadinessItem = (item: SystemReadinessItem) => {
+    setReadinessItems((prev) => prev.map((r) => (r.id === item.id ? item : r)));
+    notify(`Updated readiness status for "${item.featureName}".`, 'success');
+  };
+
+  // Resets ONLY demo-flagged records back to baseline seeds, preserving any real (isDemo !== true) records
+  const resetLocalDemoData = () => {
+    const mergeKeepReal = <T extends { id: string; isDemo?: boolean }>(current: T[], seeds: T[]): T[] => {
+      const real = current.filter((item) => item.isDemo === false);
+      const realIds = new Set(real.map((r) => r.id));
+      return [...real, ...seeds.filter((s) => !realIds.has(s.id))];
+    };
+    setCategories((c) => mergeKeepReal(c, DEMO_CATEGORIES));
+    setCourses((c) => mergeKeepReal(c, DEMO_COURSES));
+    setModules((c) => mergeKeepReal(c, DEMO_MODULES));
+    setLessons((c) => mergeKeepReal(c, DEMO_LESSONS));
+    setTrainers((c) => mergeKeepReal(c, DEMO_TRAINERS_PUBLIC));
+    setTrainerPrivate((c) => mergeKeepReal(c, DEMO_TRAINERS_PRIVATE));
+    setStudents((c) => mergeKeepReal(c, DEMO_STUDENTS));
+    setBatches((c) => mergeKeepReal(c, DEMO_BATCHES));
+    setSchedules((c) => mergeKeepReal(c, DEMO_SCHEDULES));
+    setEnrollments((c) => mergeKeepReal(c, DEMO_ENROLLMENTS));
+    setAttendance((c) => mergeKeepReal(c, DEMO_ATTENDANCE));
+    setAssignments((c) => mergeKeepReal(c, DEMO_ASSIGNMENTS));
+    setSubmissions((c) => mergeKeepReal(c, DEMO_SUBMISSIONS));
+    setQuizzes((c) => mergeKeepReal(c, DEMO_QUIZZES));
+    setQuizAttempts((c) => mergeKeepReal(c, DEMO_QUIZ_ATTEMPTS));
+    setPracticalAssessments((c) => mergeKeepReal(c, DEMO_PRACTICAL_ASSESSMENTS));
+    setPayments((c) => mergeKeepReal(c, DEMO_PAYMENTS));
+    setCertificates((c) => mergeKeepReal(c, DEMO_CERTIFICATES));
+    setInquiries((c) => mergeKeepReal(c, DEMO_INQUIRIES));
+    setAnnouncements((c) => mergeKeepReal(c, DEMO_ANNOUNCEMENTS));
+    setResources((c) => mergeKeepReal(c, DEMO_RESOURCES));
+    setBranches((c) => mergeKeepReal(c, DEMO_BRANCHES));
+    setCrmLeads((c) => mergeKeepReal(c, DEMO_CRM_LEADS));
+    setExpenses((c) => mergeKeepReal(c, DEMO_EXPENSES));
+    setVendorPayments((c) => mergeKeepReal(c, DEMO_VENDOR_PAYMENTS));
+    setStaff((c) => mergeKeepReal(c, DEMO_STAFF));
+    setLeaveRequests((c) => mergeKeepReal(c, DEMO_LEAVE_REQUESTS));
+    setPayroll((c) => mergeKeepReal(c, DEMO_PAYROLL));
+    setInventory((c) => mergeKeepReal(c, DEMO_INVENTORY));
+    setEquipment((c) => mergeKeepReal(c, DEMO_EQUIPMENT));
+    setSuppliers((c) => mergeKeepReal(c, DEMO_SUPPLIERS));
+    setTickets((c) => mergeKeepReal(c, DEMO_TICKETS));
+    setRooms((c) => mergeKeepReal(c, DEMO_ROOMS));
+    setQuestionBank((c) => mergeKeepReal(c, DEMO_QUESTION_BANK));
+    setFeedback((c) => mergeKeepReal(c, DEMO_FEEDBACK));
+    setEmployers((c) => mergeKeepReal(c, DEMO_EMPLOYERS));
+    setJobs((c) => mergeKeepReal(c, DEMO_JOBS));
+    setJobApplications((c) => mergeKeepReal(c, DEMO_APPLICATIONS));
+    setAlumni((c) => mergeKeepReal(c, DEMO_ALUMNI));
+    setAutomations((c) => mergeKeepReal(c, DEMO_AUTOMATIONS));
+    setMessageTemplates((c) => mergeKeepReal(c, DEMO_TEMPLATES));
+    setCustomRoles(COMPLETE_12_ROLES);
+    setSkillPassports((c) => mergeKeepReal(c, DEMO_SKILL_PASSPORTS));
+    setLabBookings((c) => mergeKeepReal(c, DEMO_LAB_BOOKINGS));
+    setVideoAssessments((c) => mergeKeepReal(c, DEMO_VIDEO_ASSESSMENTS));
+    setCuppingSessions((c) => mergeKeepReal(c, DEMO_CUPPING_SESSIONS));
+    setTastingNotes((c) => mergeKeepReal(c, DEMO_TASTING_NOTES));
+    setStockMovements((c) => mergeKeepReal(c, DEMO_STOCK_MOVEMENTS));
+    setPurchaseOrders((c) => mergeKeepReal(c, DEMO_PURCHASE_ORDERS));
+    setCommLogs((c) => mergeKeepReal(c, DEMO_COMM_LOGS));
+    setCoupons((c) => mergeKeepReal(c, DEMO_COUPONS));
+    setPricingHistory((c) => mergeKeepReal(c, DEMO_PRICE_HISTORY));
+    setStaffTasks((c) => mergeKeepReal(c, DEMO_STAFF_TASKS));
+    notify('Demo sample data reset cleanly. Non-demo records were preserved.', 'success');
+  };
+
   return (
     <LmsContext.Provider
       value={{
@@ -1486,6 +1987,47 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createBackupRequest,
         saveDashboardWidgets,
         resetDashboardWidgets,
+        skillPassports,
+        labBookings,
+        videoAssessments,
+        cuppingSessions,
+        tastingNotes,
+        stockMovements,
+        purchaseOrders,
+        commLogs,
+        upsertSkillPassport,
+        upsertLabBooking,
+        checkLabBookingConflicts,
+        upsertVideoAssessment,
+        upsertCuppingSession,
+        upsertTastingNote,
+        recordStockMovement,
+        upsertPurchaseOrder,
+        logCommunication,
+        authToken,
+        sessionUser,
+        roleDirectory,
+        authInitialized,
+        envPasswordConfigured,
+        coupons,
+        pricingHistory,
+        staffTasks,
+        readinessItems,
+        refreshAuthStatus,
+        bootstrapPortalAccounts,
+        loginPortal,
+        logoutPortal,
+        changePortalPassword,
+        switchDemoPortalRole,
+        requestPasswordReset,
+        confirmPasswordReset,
+        upsertCoupon,
+        deleteCoupon,
+        updateCourseWithPricing,
+        upsertStaffTask,
+        deleteStaffTask,
+        updateReadinessItem,
+        resetLocalDemoData,
       }}
     >
       {children}

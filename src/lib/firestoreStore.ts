@@ -60,6 +60,17 @@ import {
   DEMO_TICKETS,
   DEMO_VENDOR_PAYMENTS,
 } from '../data/businessDemoData';
+import {
+  COMPLETE_12_ROLES,
+  DEMO_COMM_LOGS,
+  DEMO_CUPPING_SESSIONS,
+  DEMO_LAB_BOOKINGS,
+  DEMO_PURCHASE_ORDERS,
+  DEMO_SKILL_PASSPORTS,
+  DEMO_STOCK_MOVEMENTS,
+  DEMO_TASTING_NOTES,
+  DEMO_VIDEO_ASSESSMENTS,
+} from '../data/erpDemoData';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
 // Strip undefined properties cleanly for Firestore writes
@@ -181,9 +192,19 @@ export async function seedOrResetDemoDatabase(actorEmail: string): Promise<{ tot
   pushAll('alumni', DEMO_ALUMNI);
   pushAll('automations', DEMO_AUTOMATIONS);
   pushAll('messageTemplates', DEMO_TEMPLATES);
-  pushAll('roles', DEMO_CUSTOM_ROLES);
+  pushAll('roles', COMPLETE_12_ROLES);
   pushAll('importHistory', DEMO_IMPORT_HISTORY);
   pushAll('backups', DEMO_BACKUPS);
+
+  // Master Upgrade ERP Collections
+  pushAll('skillPassports', DEMO_SKILL_PASSPORTS);
+  pushAll('labBookings', DEMO_LAB_BOOKINGS);
+  pushAll('videoAssessments', DEMO_VIDEO_ASSESSMENTS);
+  pushAll('cuppingSessions', DEMO_CUPPING_SESSIONS);
+  pushAll('tastingNotes', DEMO_TASTING_NOTES);
+  pushAll('stockMovements', DEMO_STOCK_MOVEMENTS);
+  pushAll('purchaseOrders', DEMO_PURCHASE_ORDERS);
+  pushAll('commLogs', DEMO_COMM_LOGS);
 
   items.push({
     col: 'settings',

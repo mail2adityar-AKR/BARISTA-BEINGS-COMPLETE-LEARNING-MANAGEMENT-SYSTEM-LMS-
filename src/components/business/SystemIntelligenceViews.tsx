@@ -162,7 +162,7 @@ export const AutomationsView: React.FC = () => {
 // ==================== MODULE 14: WHATSAPP & EMAIL TEMPLATES ====================
 
 export const MessagingTemplatesView: React.FC = () => {
-  const { messageTemplates, integrations, upsertMessageTemplate } = useLms();
+  const { messageTemplates, integrations, commLogs, upsertMessageTemplate, logCommunication } = useLms();
   const [modalOpen, setModalOpen] = useState(false);
   const [draft, setDraft] = useState<Partial<MessageTemplate>>({ channel: 'whatsapp', approvalStatus: 'draft', consentRequired: true });
   const [probeMsg, setProbeMsg] = useState<string | null>(null);
@@ -176,7 +176,19 @@ export const MessagingTemplatesView: React.FC = () => {
         body: JSON.stringify({ channel, subject, recipientCount: 1 }),
       });
       const data = await res.json();
-      setProbeMsg(data.message || 'Provider not configured.');
+      const message = data.message || 'Provider not configured.';
+      setProbeMsg(message);
+      await logCommunication({
+        id: `cl-${Date.now()}`,
+        event: 'Provider Check',
+        channel,
+        recipientName: 'Test Probe',
+        templateName: subject,
+        status: data.delivered ? 'in_app_saved' : 'provider_not_configured',
+        timestamp: new Date().toISOString(),
+        note: message,
+        isDemo: true,
+      });
     } catch {
       setProbeMsg('Could not reach notification endpoint.');
     }
@@ -217,6 +229,41 @@ export const MessagingTemplatesView: React.FC = () => {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl overflow-x-auto">
+        <div className="p-4 border-b border-[#efe8dc]">
+          <h3 className="font-display text-base font-semibold text-[#211610]">Communication History ({commLogs.length})</h3>
+          <p className="text-xs text-[#664935]">Honest delivery ledger. External sends require configured SMTP / WhatsApp Cloud API / SMS credentials.</p>
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-[#dfd4c2] text-left text-xs font-medium text-[#664935]">
+              <th className="p-3.5">Timestamp</th>
+              <th className="p-3.5">Event / Template</th>
+              <th className="p-3.5">Recipient</th>
+              <th className="p-3.5">Channel</th>
+              <th className="p-3.5">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#efe8dc]">
+            {commLogs.map((cl) => (
+              <tr key={cl.id}>
+                <td className="p-3.5 text-xs font-mono tabular-nums">{formatDateShort(cl.timestamp)}</td>
+                <td className="p-3.5">
+                  <p className="text-xs font-medium text-[#211610]">{cl.event}</p>
+                  <p className="text-[11px] text-[#664935]">{cl.templateName}</p>
+                </td>
+                <td className="p-3.5 text-xs text-[#4a3325]">{cl.recipientName}</td>
+                <td className="p-3.5 text-xs uppercase text-[#664935]">{cl.channel.replace('_', ' ')}</td>
+                <td className="p-3.5">
+                  <StatusLabel value={cl.status === 'in_app_saved' ? 'confirmed' : 'pending'} />
+                  {cl.note && <p className="text-[10px] text-[#7c6554] mt-0.5">{cl.note}</p>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       <Modal open={modalOpen} title="Add Message Template" onClose={() => setModalOpen(false)}>
@@ -686,8 +733,22 @@ export const BackupRecoveryView: React.FC = () => {
 // ==================== MODULE 20: AI-POWERED BUSINESS INTELLIGENCE ====================
 
 export const AiBiView: React.FC = () => {
-  const { students, courses, payments, expenses, crmLeads, branches, inventory, tickets, dashboardDateRange } = useLms();
-  const [question, setQuestion] = useState('Summarize revenue vs expenses, pending fees, and our biggest operational risk right now.');
+  const {
+    students,
+    courses,
+    batches,
+    payments,
+    expenses,
+    crmLeads,
+    branches,
+    inventory,
+    equipment,
+    skillPassports,
+    practicalAssessments,
+    tickets,
+    dashboardDateRange,
+  } = useLms();
+  const [question, setQuestion] = useState('How many students enrolled this month and which branch generated the highest revenue?');
   const [dateRange, setDateRange] = useState(dashboardDateRange);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -698,8 +759,45 @@ export const AiBiView: React.FC = () => {
     const pendingBalanceInr = payments.reduce((a, p) => a + p.balanceInr, 0);
     const totalExpensesInr = expenses.reduce((a, e) => a + e.amountInr, 0);
     const convertedLeads = crmLeads.filter((l) => l.stage === 'admission_confirmed').length;
+    const currentMonthPrefix = new Date().toISOString().slice(0, 7);
+    const newStudentsThisMonth = students.filter((s) => (s.registrationDate || '').startsWith(currentMonthPrefix)).length;
+
+    const lowPassportIds = new Set(
+      skillPassports.filter((sp) => (sp.marks / Math.max(1, sp.maxMarks)) * 100 < 70).map((sp) => sp.studentName),
+    );
+    const lowPracticalIds = new Set(
+      practicalAssessments.filter((pa) => pa.overallScorePct < 70).map((pa) => pa.studentName),
+    );
+    const studentsNeedingPracticalTraining = Array.from(new Set([...lowPassportIds, ...lowPracticalIds]));
+
+    const poorAttendanceBatches = batches
+      .map((b) => {
+        const bStudents = students.filter((s) => s.batchId === b.id);
+        const avgAtt = bStudents.length ? Math.round(bStudents.reduce((a, s) => a + s.attendancePct, 0) / bStudents.length) : null;
+        return { batch: b.name, students: bStudents.length, avgAttendancePct: avgAtt };
+      })
+      .filter((b) => b.avgAttendancePct !== null && b.avgAttendancePct < 85);
+
+    const equipmentNeedingMaintenance = equipment
+      .filter((eq) => eq.condition === 'needs_service' || eq.condition === 'out_of_order')
+      .map((eq) => ({ code: eq.equipmentCode, name: eq.name, condition: eq.condition, nextServiceDate: eq.nextServiceDate }));
+
+    const branchRevenueRanking = branches
+      .map((b) => ({
+        branch: b.name,
+        city: b.city,
+        collectedRevenueInr: payments.filter((p) => (p.branchId || 'br-mum') === b.id).reduce((a, p) => a + p.paidAmountInr, 0),
+        pendingFeesInr: payments.filter((p) => (p.branchId || 'br-mum') === b.id).reduce((a, p) => a + p.balanceInr, 0),
+      }))
+      .sort((a, b) => b.collectedRevenueInr - a.collectedRevenueInr);
+
+    const topCoursesByEnrollment = courses
+      .map((c) => ({ course: c.title, students: students.filter((s) => s.courseId === c.id).length }))
+      .sort((a, b) => b.students - a.students);
+
     return {
       studentsTotal: students.length,
+      newStudentsThisMonth,
       activeStudents: students.filter((s) => s.enrollmentStatus === 'active').length,
       coursesCount: courses.length,
       branchesCount: branches.length,
@@ -710,11 +808,15 @@ export const AiBiView: React.FC = () => {
       crmLeadsTotal: crmLeads.length,
       crmConverted: convertedLeads,
       crmConversionPct: crmLeads.length ? Math.round((convertedLeads / crmLeads.length) * 100) : 0,
+      studentsNeedingPracticalTraining,
+      poorAttendanceBatches,
+      equipmentNeedingMaintenance,
+      branchRevenueRanking,
       lowStockItems: inventory.filter((i) => i.quantity <= i.reorderLevel).map((i) => ({ name: i.name, qty: i.quantity, reorder: i.reorderLevel })),
       openTicketsCount: tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed').length,
-      courseEnrollments: courses.map((c) => ({ course: c.title, students: students.filter((s) => s.courseId === c.id).length })),
+      topCoursesByEnrollment,
     };
-  }, [students, courses, payments, expenses, crmLeads, branches, inventory, tickets]);
+  }, [students, courses, batches, payments, expenses, crmLeads, branches, inventory, equipment, skillPassports, practicalAssessments, tickets]);
 
   const handleRun = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -741,10 +843,13 @@ export const AiBiView: React.FC = () => {
   };
 
   const suggestions = [
-    'Which courses have the highest enrollment right now?',
-    'What is our CRM lead conversion rate and follow-up priority?',
-    'Which inventory items need immediate restocking?',
-    'Compare total revenue collected, pending fees, and operating expenses.',
+    'How many new students enrolled this month?',
+    'Which are our top performing courses by enrollment?',
+    'Which students need extra practical training?',
+    'Which batches have poor attendance (<85%)?',
+    'What is our total outstanding student fee balance?',
+    'Which equipment assets need maintenance right now?',
+    'Which branch generated the highest revenue?',
   ];
 
   return (
