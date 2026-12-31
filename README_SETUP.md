@@ -29,6 +29,15 @@ To persist the sample dataset to Firestore:
 - `POST /api/payments/razorpay/order` — Refuses to fake payment success; returns `503` with required env vars until Razorpay keys are configured.
 - `POST /api/payments/razorpay/verify` — Performs timing-safe HMAC-SHA256 verification on `razorpay_order_id|razorpay_payment_id` against `RAZORPAY_KEY_SECRET`.
 - `POST /api/notifications/dispatch` — Checks provider configuration honestly before reporting external email/SMS/WhatsApp dispatch status.
+- `POST /api/ai/bi-query` — Optional server-side AI Business Intelligence analyst using `GEMINI_API_KEY` (`gemini-helium`), strictly grounded in the authorized metrics snapshot sent by management without inventing missing figures.
+
+## Advanced Business Management Modules (1–20)
+
+All 20 enhancement modules are integrated directly into the existing Barista Beings LMS portals and share common student, trainer, course, batch, payment, and branch records in Firestore (`branches`, `crmLeads`, `expenses`, `vendorPayments`, `staff`, `leaveRequests`, `payroll`, `inventory`, `equipment`, `suppliers`, `tickets`, `rooms`, `questionBank`, `feedback`, `employers`, `jobs`, `jobApplications`, `alumni`, `automations`, `messageTemplates`, `roles`, `importHistory`, `backups`):
+
+- **Operations**: CRM & Pipeline (with direct Convert-to-Student), Advanced Finance & Accounting, Multi-Branch Management, HR & Staff (leaves & payroll approvals), Inventory & Equipment (transfers & maintenance logs).
+- **Academics & Engagement**: Support Tickets (public replies & internal notes), Conflict-Detecting Timetable & Labs, Student Performance Analytics (printable reports), Question Bank (randomized previews), Feedback & Reviews (explicit consent + approval before public display), Placements & Careers, and Alumni Directory.
+- **System & Intelligence**: Idempotent Automation Engine, WhatsApp/Email/SMS Templates (honest provider status), Custom Roles & Permissions Matrix, Bulk CSV Import/Export with validation & duplicate detection, Audit Logs, Custom Dashboard Builder, Backup & Recovery Policy Tracker, and AI Business Intelligence reports.
 
 ## Required Credentials (`.env.example`)
 

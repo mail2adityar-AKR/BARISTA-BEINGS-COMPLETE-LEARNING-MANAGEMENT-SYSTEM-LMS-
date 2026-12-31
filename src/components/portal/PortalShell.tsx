@@ -7,6 +7,7 @@ export interface NavItem {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  group?: string;
 }
 
 interface PortalShellProps {
@@ -85,25 +86,32 @@ export const PortalShell: React.FC<PortalShellProps> = ({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
-        {navItems.map((item) => {
+        {navItems.map((item, idx) => {
           const Icon = item.icon;
           const active = activeSection === item.id;
+          const showGroup = item.group && (idx === 0 || navItems[idx - 1].group !== item.group);
           return (
-            <button
-              key={item.id}
-              onClick={() => {
-                onSelectSection(item.id);
-                setDrawerOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${
-                active
-                  ? 'bg-[#312118] text-[#fdfcfa]'
-                  : 'text-[#c7b8a0] hover:bg-[#261a12] hover:text-[#fdfcfa]'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0 opacity-85" />
-              <span className="truncate">{item.label}</span>
-            </button>
+            <React.Fragment key={item.id}>
+              {showGroup && (
+                <p className={`px-3 text-[10px] font-semibold tracking-wider uppercase text-[#8f7968] ${idx === 0 ? 'pt-1 pb-1' : 'pt-4 pb-1'}`}>
+                  {item.group}
+                </p>
+              )}
+              <button
+                onClick={() => {
+                  onSelectSection(item.id);
+                  setDrawerOpen(false);
+                }}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${
+                  active
+                    ? 'bg-[#312118] text-[#fdfcfa]'
+                    : 'text-[#c7b8a0] hover:bg-[#261a12] hover:text-[#fdfcfa]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0 opacity-85" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            </React.Fragment>
           );
         })}
       </nav>

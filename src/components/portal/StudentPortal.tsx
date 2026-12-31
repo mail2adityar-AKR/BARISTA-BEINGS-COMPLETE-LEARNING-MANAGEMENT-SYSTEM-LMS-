@@ -3,15 +3,19 @@ import {
   Award,
   Bell,
   BookOpen,
+  Briefcase,
   CalendarCheck,
   CheckCircle2,
   ClipboardCheck,
   CreditCard,
   FileText,
   FolderOpen,
+  GraduationCap,
   HelpCircle,
   LayoutDashboard,
+  LifeBuoy,
   PlayCircle,
+  Star,
   User,
 } from 'lucide-react';
 import { useLms } from '../../context/LmsContext';
@@ -29,6 +33,7 @@ import {
   StatTile,
   StatusLabel,
 } from '../common/UiPrimitives';
+import { AlumniView, CareersView, FeedbackView, TicketsView } from '../business/AcademicEngagementViews';
 import { NavItem, PortalShell } from './PortalShell';
 
 const NAV: NavItem[] = [
@@ -41,6 +46,10 @@ const NAV: NavItem[] = [
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { id: 'payments', label: 'My Payments', icon: CreditCard },
   { id: 'certificates', label: 'My Certificates', icon: Award },
+  { id: 'careers', label: 'Careers & Jobs', icon: Briefcase },
+  { id: 'alumni', label: 'Alumni', icon: GraduationCap },
+  { id: 'feedback', label: 'Course Feedback', icon: Star },
+  { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'profile', label: 'My Profile', icon: User },
 ];
@@ -503,6 +512,11 @@ export const StudentPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
           </div>
         )
       )}
+
+      {section === 'careers' && <CareersView studentId={activeStudent?.id} studentName={activeStudent?.fullName} />}
+      {section === 'alumni' && <AlumniView />}
+      {section === 'feedback' && <FeedbackView studentMode studentName={activeStudent?.fullName || 'Learner'} />}
+      {section === 'tickets' && <TicketsView actorName={activeStudent?.fullName || 'Learner'} actorRole="student" restrictToUser={activeStudent?.fullName} />}
 
       {section === 'notifications' && (
         <div className="space-y-3">

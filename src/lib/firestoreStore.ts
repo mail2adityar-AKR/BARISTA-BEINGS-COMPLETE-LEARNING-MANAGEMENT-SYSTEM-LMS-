@@ -35,6 +35,31 @@ import {
   DEMO_TRAINERS_PRIVATE,
   DEMO_TRAINERS_PUBLIC,
 } from '../data/demoData';
+import {
+  DEMO_ALUMNI,
+  DEMO_APPLICATIONS,
+  DEMO_AUTOMATIONS,
+  DEMO_BACKUPS,
+  DEMO_BRANCHES,
+  DEMO_CRM_LEADS,
+  DEMO_CUSTOM_ROLES,
+  DEMO_EMPLOYERS,
+  DEMO_EQUIPMENT,
+  DEMO_EXPENSES,
+  DEMO_FEEDBACK,
+  DEMO_IMPORT_HISTORY,
+  DEMO_INVENTORY,
+  DEMO_JOBS,
+  DEMO_LEAVE_REQUESTS,
+  DEMO_PAYROLL,
+  DEMO_QUESTION_BANK,
+  DEMO_ROOMS,
+  DEMO_STAFF,
+  DEMO_SUPPLIERS,
+  DEMO_TEMPLATES,
+  DEMO_TICKETS,
+  DEMO_VENDOR_PAYMENTS,
+} from '../data/businessDemoData';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
 // Strip undefined properties cleanly for Firestore writes
@@ -135,6 +160,31 @@ export async function seedOrResetDemoDatabase(actorEmail: string): Promise<{ tot
   pushAll('announcements', DEMO_ANNOUNCEMENTS);
   pushAll('resources', DEMO_RESOURCES);
 
+  // Extended Business Management Modules 1–20
+  pushAll('branches', DEMO_BRANCHES);
+  pushAll('crmLeads', DEMO_CRM_LEADS);
+  pushAll('expenses', DEMO_EXPENSES);
+  pushAll('vendorPayments', DEMO_VENDOR_PAYMENTS);
+  pushAll('staff', DEMO_STAFF);
+  pushAll('leaveRequests', DEMO_LEAVE_REQUESTS);
+  pushAll('payroll', DEMO_PAYROLL);
+  pushAll('inventory', DEMO_INVENTORY);
+  pushAll('equipment', DEMO_EQUIPMENT);
+  pushAll('suppliers', DEMO_SUPPLIERS);
+  pushAll('tickets', DEMO_TICKETS);
+  pushAll('rooms', DEMO_ROOMS);
+  pushAll('questionBank', DEMO_QUESTION_BANK);
+  pushAll('feedback', DEMO_FEEDBACK);
+  pushAll('employers', DEMO_EMPLOYERS);
+  pushAll('jobs', DEMO_JOBS);
+  pushAll('jobApplications', DEMO_APPLICATIONS);
+  pushAll('alumni', DEMO_ALUMNI);
+  pushAll('automations', DEMO_AUTOMATIONS);
+  pushAll('messageTemplates', DEMO_TEMPLATES);
+  pushAll('roles', DEMO_CUSTOM_ROLES);
+  pushAll('importHistory', DEMO_IMPORT_HISTORY);
+  pushAll('backups', DEMO_BACKUPS);
+
   items.push({
     col: 'settings',
     id: 'organization',
@@ -146,7 +196,7 @@ export async function seedOrResetDemoDatabase(actorEmail: string): Promise<{ tot
     data: {
       id: `log-seed-${Date.now()}`,
       actorEmail,
-      action: 'Seeded/Reset complete Barista Beings demo dataset',
+      action: 'Seeded/Reset complete Barista Beings LMS + Business demo dataset',
       entityType: 'system',
       entityId: 'demo-dataset',
       timestamp: new Date().toISOString(),

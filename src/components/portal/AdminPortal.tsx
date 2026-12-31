@@ -4,23 +4,42 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Briefcase,
+  Building2,
+  CalendarClock,
   CalendarDays,
   CheckSquare,
   ClipboardCheck,
   CreditCard,
+  DatabaseBackup,
   Download,
   FileText,
   FolderKanban,
+  GraduationCap,
   HardDrive,
+  HelpCircle,
+  History,
   Inbox,
   LayoutDashboard,
   Layers,
+  LifeBuoy,
   ListTree,
+  Mail,
+  Package,
   Plus,
   Settings as SettingsIcon,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Target,
   Trash2,
+  TrendingUp,
+  Upload,
   UserCheck,
   Users,
+  Wallet,
+  Zap,
 } from 'lucide-react';
 import {
   Bar,
@@ -61,27 +80,77 @@ import {
   StatTile,
   StatusLabel,
 } from '../common/UiPrimitives';
+import {
+  BranchesView,
+  CrmView,
+  FinanceView,
+  HrView,
+  InventoryView,
+} from '../business/BusinessOperationsViews';
+import {
+  AlumniView,
+  CareersView,
+  FeedbackView,
+  PerformanceAnalyticsView,
+  QuestionBankView,
+  TicketsView,
+  TimetableView,
+} from '../business/AcademicEngagementViews';
+import {
+  AiBiView,
+  AuditLogsView,
+  AutomationsView,
+  BackupRecoveryView,
+  DashboardBuilderView,
+  DataImportView,
+  MessagingTemplatesView,
+  RolesPermissionsView,
+} from '../business/SystemIntelligenceViews';
 import { NavItem, PortalShell } from './PortalShell';
 
 const NAV: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'students', label: 'Students', icon: Users },
-  { id: 'trainers', label: 'Trainers', icon: UserCheck },
-  { id: 'courses', label: 'Courses', icon: BookOpen },
-  { id: 'categories', label: 'Categories', icon: FolderKanban },
-  { id: 'curriculum', label: 'Curriculum', icon: ListTree },
-  { id: 'batches', label: 'Batches', icon: Layers },
-  { id: 'schedule', label: 'Class Schedule', icon: CalendarDays },
-  { id: 'inquiries', label: 'Admission Inquiries', icon: Inbox },
-  { id: 'attendance', label: 'Attendance', icon: CheckSquare },
-  { id: 'assignments', label: 'Assignments', icon: FileText },
-  { id: 'assessments', label: 'Assessments', icon: ClipboardCheck },
-  { id: 'payments', label: 'Payments', icon: CreditCard },
-  { id: 'certificates', label: 'Certificates', icon: Award },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'reports', label: 'Reports', icon: BarChart3 },
-  { id: 'storage', label: 'File Storage', icon: HardDrive },
-  { id: 'settings', label: 'Settings', icon: SettingsIcon },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Overview' },
+  { id: 'ai_bi', label: 'AI BI Reports', icon: Sparkles, group: 'Overview' },
+
+  { id: 'crm', label: 'CRM & Pipeline', icon: Target, group: 'Business Operations' },
+  { id: 'finance', label: 'Finance & Accounting', icon: Wallet, group: 'Business Operations' },
+  { id: 'branches', label: 'Multi-Branch', icon: Building2, group: 'Business Operations' },
+  { id: 'hr', label: 'HR & Staff', icon: Users, group: 'Business Operations' },
+  { id: 'inventory', label: 'Inventory & Gear', icon: Package, group: 'Business Operations' },
+
+  { id: 'students', label: 'Students', icon: Users, group: 'Core LMS' },
+  { id: 'trainers', label: 'Trainers', icon: UserCheck, group: 'Core LMS' },
+  { id: 'courses', label: 'Courses', icon: BookOpen, group: 'Core LMS' },
+  { id: 'categories', label: 'Categories', icon: FolderKanban, group: 'Core LMS' },
+  { id: 'curriculum', label: 'Curriculum', icon: ListTree, group: 'Core LMS' },
+  { id: 'batches', label: 'Batches', icon: Layers, group: 'Core LMS' },
+  { id: 'schedule', label: 'Class Schedule', icon: CalendarDays, group: 'Core LMS' },
+  { id: 'timetable', label: 'Timetable & Labs', icon: CalendarClock, group: 'Core LMS' },
+  { id: 'inquiries', label: 'Admission Inquiries', icon: Inbox, group: 'Core LMS' },
+  { id: 'attendance', label: 'Attendance', icon: CheckSquare, group: 'Core LMS' },
+  { id: 'assignments', label: 'Assignments', icon: FileText, group: 'Core LMS' },
+  { id: 'assessments', label: 'Assessments', icon: ClipboardCheck, group: 'Core LMS' },
+  { id: 'question_bank', label: 'Question Bank', icon: HelpCircle, group: 'Core LMS' },
+  { id: 'performance', label: 'Performance', icon: TrendingUp, group: 'Core LMS' },
+  { id: 'payments', label: 'Payments', icon: CreditCard, group: 'Core LMS' },
+  { id: 'certificates', label: 'Certificates', icon: Award, group: 'Core LMS' },
+
+  { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy, group: 'Engagement' },
+  { id: 'feedback', label: 'Feedback & Reviews', icon: Star, group: 'Engagement' },
+  { id: 'careers', label: 'Placements & Jobs', icon: Briefcase, group: 'Engagement' },
+  { id: 'alumni', label: 'Alumni Directory', icon: GraduationCap, group: 'Engagement' },
+  { id: 'notifications', label: 'Notifications', icon: Bell, group: 'Engagement' },
+
+  { id: 'automations', label: 'Automations', icon: Zap, group: 'System & Data' },
+  { id: 'templates', label: 'Message Templates', icon: Mail, group: 'System & Data' },
+  { id: 'roles', label: 'Roles & Permissions', icon: ShieldCheck, group: 'System & Data' },
+  { id: 'data_import', label: 'Bulk Import / Export', icon: Upload, group: 'System & Data' },
+  { id: 'reports', label: 'Reports', icon: BarChart3, group: 'System & Data' },
+  { id: 'storage', label: 'File Storage', icon: HardDrive, group: 'System & Data' },
+  { id: 'audit_logs', label: 'Audit Logs', icon: History, group: 'System & Data' },
+  { id: 'dashboard_builder', label: 'Dashboard Builder', icon: SlidersHorizontal, group: 'System & Data' },
+  { id: 'backups', label: 'Backup & Recovery', icon: DatabaseBackup, group: 'System & Data' },
+  { id: 'settings', label: 'Settings', icon: SettingsIcon, group: 'System & Data' },
 ];
 
 const CHART_COLORS = ['#211610', '#9b5927', '#664935', '#c7b8a0', '#b87039'];
@@ -111,6 +180,14 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBackTo
     settings,
     integrations,
     isAdmin,
+    user,
+    branches,
+    crmLeads,
+    expenses,
+    inventory,
+    tickets,
+    dashboardWidgets,
+    dashboardDateRange,
     upsertCategory,
     deleteCategory,
     upsertCourse,
@@ -349,86 +426,172 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBackTo
       onSelectSection={setSection}
       onBackToPublic={onBackToPublic}
     >
-      {section === 'dashboard' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatTile label="Total Students" value={students.length} sublabel={`${kpis.activeStudents} active · ${kpis.completed} completed`} />
-            <StatTile label="Courses & Trainers" value={`${courses.length} / ${trainers.length}`} sublabel={`${kpis.activeBatches} active · ${kpis.upcomingBatches} upcoming batches`} />
-            <StatTile label="Revenue Collected" value={formatInr(kpis.revenuePaid)} sublabel={`${formatInr(kpis.revenuePending)} pending balance`} />
-            <StatTile label="Certificates & Inquiries" value={`${kpis.issuedCerts} / ${kpis.openInquiries}`} sublabel="Issued certs · Open inquiries" />
-          </div>
+      {section === 'dashboard' && (() => {
+        const orderedWidgets = [...dashboardWidgets].filter((w) => w.visible).sort((a, b) => a.order - b.order);
+        const lowStockCount = inventory.filter((i) => i.quantity <= i.reorderLevel).length;
+        const openTickets = tickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed');
+        const convertedLeads = crmLeads.filter((l) => l.stage === 'admission_confirmed').length;
+        const convRate = crmLeads.length ? Math.round((convertedLeads / crmLeads.length) * 100) : 0;
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
-              <h2 className="font-display text-lg font-semibold text-[#211610] mb-1">Monthly Enrollments</h2>
-              <p className="text-xs text-[#664935] mb-4">Sample Q4 trend for demonstration</p>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlyEnrollmentData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#efe8dc" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#664935' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#664935' }} />
-                    <Tooltip />
-                    <Bar dataKey="enrollments" fill="#211610" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
-              <h2 className="font-display text-lg font-semibold text-[#211610] mb-1">Payment Status Split</h2>
-              <p className="text-xs text-[#664935] mb-4">{payments.length} invoices tracked in INR</p>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={paymentPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={48} outerRadius={80} paddingAngle={2}>
-                      {paymentPieData.map((_, idx) => (
-                        <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
-              <h2 className="font-display text-lg font-semibold text-[#211610] mb-4">Course-Wise Enrollments</h2>
-              <div className="h-60">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={courseChartData} layout="vertical" margin={{ left: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#efe8dc" />
-                    <XAxis type="number" tick={{ fontSize: 12, fill: '#664935' }} />
-                    <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11, fill: '#4a3325' }} />
-                    <Tooltip />
-                    <Bar dataKey="students" fill="#9b5927" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-display text-lg font-semibold text-[#211610]">Recent Inquiries</h2>
-                <button onClick={() => setSection('inquiries')} className="text-xs font-medium text-[#9b5927] hover:underline">Manage all</button>
-              </div>
-              <div className="divide-y divide-[#efe8dc]">
-                {inquiries.slice(0, 4).map((i) => (
-                  <div key={i.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#211610] truncate">{i.fullName}</p>
-                      <p className="text-xs text-[#664935] truncate">{i.courseTitle} · {i.location}</p>
-                    </div>
-                    <StatusLabel value={i.status} />
+        const renderWidget = (id: string) => {
+          switch (id) {
+            case 'kpis':
+              return (
+                <div key="kpis" className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <StatTile label="Total Students" value={students.length} sublabel={`${kpis.activeStudents} active · ${kpis.completed} completed`} />
+                  <StatTile label="Courses & Trainers" value={`${courses.length} / ${trainers.length}`} sublabel={`${kpis.activeBatches} active · ${kpis.upcomingBatches} upcoming batches`} />
+                  <StatTile label="Revenue Collected" value={formatInr(kpis.revenuePaid)} sublabel={`${formatInr(kpis.revenuePending)} pending balance`} />
+                  <StatTile label="Certificates & Inquiries" value={`${kpis.issuedCerts} / ${kpis.openInquiries}`} sublabel="Issued certs · Open inquiries" />
+                </div>
+              );
+            case 'crm_funnel':
+              return (
+                <div key="crm_funnel" className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-lg font-semibold text-[#211610]">CRM Lead Funnel</h2>
+                    <p className="text-xs text-[#664935] mt-0.5">{crmLeads.length} leads · {convertedLeads} converted ({convRate}% conversion rate)</p>
                   </div>
-                ))}
-              </div>
+                  <button onClick={() => setSection('crm')} className={btnSecondaryCls}>Open CRM Pipeline</button>
+                </div>
+              );
+            case 'monthly_chart':
+              return (
+                <div key="monthly_chart" className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
+                  <h2 className="font-display text-lg font-semibold text-[#211610] mb-1">Monthly Enrollments</h2>
+                  <p className="text-xs text-[#664935] mb-4">{dashboardDateRange}</p>
+                  <div className="h-60">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={monthlyEnrollmentData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#efe8dc" />
+                        <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#664935' }} />
+                        <YAxis tick={{ fontSize: 12, fill: '#664935' }} />
+                        <Tooltip />
+                        <Bar dataKey="enrollments" fill="#211610" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            case 'payment_split':
+              return (
+                <div key="payment_split" className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
+                  <h2 className="font-display text-lg font-semibold text-[#211610] mb-1">Payment Status Split</h2>
+                  <p className="text-xs text-[#664935] mb-4">{payments.length} invoices tracked in INR</p>
+                  <div className="h-60">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={paymentPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={48} outerRadius={80} paddingAngle={2}>
+                          {paymentPieData.map((_, idx) => (
+                            <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            case 'course_chart':
+              return (
+                <div key="course_chart" className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
+                  <h2 className="font-display text-lg font-semibold text-[#211610] mb-4">Course-Wise Enrollments</h2>
+                  <div className="h-60">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={courseChartData} layout="vertical" margin={{ left: 20 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#efe8dc" />
+                        <XAxis type="number" tick={{ fontSize: 12, fill: '#664935' }} />
+                        <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11, fill: '#4a3325' }} />
+                        <Tooltip />
+                        <Bar dataKey="students" fill="#9b5927" radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            case 'branch_perf':
+              return (
+                <div key="branch_perf" className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="font-display text-lg font-semibold text-[#211610]">Branch Summary</h2>
+                    <button onClick={() => setSection('branches')} className="text-xs font-medium text-[#9b5927] hover:underline">Manage branches</button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    {branches.map((b) => {
+                      const bRev = payments.filter((p) => (p.branchId || 'br-mum') === b.id).reduce((a, p) => a + p.paidAmountInr, 0);
+                      const bExp = expenses.filter((e) => e.branchId === b.id).reduce((a, e) => a + e.amountInr, 0);
+                      return (
+                        <div key={b.id} className="bg-[#f8f4ee] rounded-lg p-3.5 space-y-1">
+                          <p className="font-semibold text-[#211610]">{b.name}</p>
+                          <p className="text-[#664935] tabular-nums">Rev: {formatInr(bRev)} · Exp: {formatInr(bExp)}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            case 'low_stock':
+              return (
+                <div key="low_stock" className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-5 flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-display text-base font-semibold text-[#211610]">Inventory Alerts</h3>
+                    <p className="text-xs text-[#664935]">{lowStockCount} consumable item(s) at or below reorder threshold.</p>
+                  </div>
+                  <button onClick={() => setSection('inventory')} className={btnSecondaryCls}>Review Stock</button>
+                </div>
+              );
+            case 'support_tickets':
+              return (
+                <div key="support_tickets" className="bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="font-display text-lg font-semibold text-[#211610]">Open Support Tickets ({openTickets.length})</h2>
+                    <button onClick={() => setSection('tickets')} className="text-xs font-medium text-[#9b5927] hover:underline">Open Desk</button>
+                  </div>
+                  <div className="divide-y divide-[#efe8dc] text-sm">
+                    {openTickets.slice(0, 4).map((t) => (
+                      <div key={t.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <span className="truncate font-medium text-[#211610]">{t.subject}</span>
+                        <StatusLabel value={t.status} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            default:
+              return null;
+          }
+        };
+
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#664935]">
+              <span>Reporting window: <strong className="text-[#211610]">{dashboardDateRange}</strong></span>
+              <button onClick={() => setSection('dashboard_builder')} className="font-medium text-[#9b5927] hover:underline">Customize Widgets</button>
             </div>
+            {orderedWidgets.map((w) => renderWidget(w.id))}
           </div>
-        </div>
-      )}
+        );
+      })()}
+
+      {section === 'crm' && <CrmView />}
+      {section === 'finance' && <FinanceView />}
+      {section === 'branches' && <BranchesView />}
+      {section === 'hr' && <HrView />}
+      {section === 'inventory' && <InventoryView />}
+      {section === 'tickets' && <TicketsView actorName={user?.displayName || 'Super Admin'} actorRole="super_admin" />}
+      {section === 'timetable' && <TimetableView />}
+      {section === 'performance' && <PerformanceAnalyticsView />}
+      {section === 'question_bank' && <QuestionBankView />}
+      {section === 'feedback' && <FeedbackView />}
+      {section === 'careers' && <CareersView />}
+      {section === 'alumni' && <AlumniView isAdminView />}
+      {section === 'automations' && <AutomationsView />}
+      {section === 'templates' && <MessagingTemplatesView />}
+      {section === 'roles' && <RolesPermissionsView />}
+      {section === 'data_import' && <DataImportView />}
+      {section === 'audit_logs' && <AuditLogsView />}
+      {section === 'dashboard_builder' && <DashboardBuilderView />}
+      {section === 'backups' && <BackupRecoveryView />}
+      {section === 'ai_bi' && <AiBiView />}
 
       {section === 'students' && (
         <div className="space-y-4">

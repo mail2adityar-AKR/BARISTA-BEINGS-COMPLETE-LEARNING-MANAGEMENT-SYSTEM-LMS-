@@ -1,3 +1,4 @@
+import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -221,6 +222,57 @@ app.post('/api/notifications/dispatch', (req, res) => {
     status: 'queued',
     message: `Credentials detected for ${channel}. Wire your provider transport handler to confirm external delivery.`,
   });
+});
+
+// Server-side AI Business Intelligence (Module 20)
+const biQuerySchema = z.object({
+  question: z.string().trim().min(3).max(600),
+  dateRange: z.string().trim().min(2).max(120),
+  metricsSnapshot: z.record(z.string(), z.unknown()),
+});
+
+app.post('/api/ai/bi-query', async (req, res) => {
+  const parsed = biQuerySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please provide a valid analytics question and date range.' });
+    return;
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    res.status(503).json({
+      error: 'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets to enable AI Business Intelligence reports.',
+    });
+    return;
+  }
+
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      store: false,
+      system_instruction:
+        'You are the Business Intelligence reporting analyst for Barista Beings LMS. Answer ONLY using the exact JSON metrics snapshot provided. Never invent, extrapolate, or guess missing figures. Always state the date range analyzed, explain key metrics concisely, clearly distinguish actual snapshot numbers from any missing data, and never propose silently changing business records without administrator confirmation. Keep responses crisp, structured in plain prose and short bullet points.',
+      input: `Date Range: ${parsed.data.dateRange}\nAuthorized Snapshot Data:\n${JSON.stringify(parsed.data.metricsSnapshot).slice(0, 14000)}\n\nQuestion: ${parsed.data.question}`,
+    });
+
+    res.json({
+      answer: interaction.output_text || 'No analysis text was returned.',
+      dateRange: parsed.data.dateRange,
+      modelUsed: 'gemini-helium',
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('AI BI error:', err);
+    const msg = err instanceof Error ? err.message : 'Upstream analytics request failed.';
+    res.status(502).json({
+      error: `Unable to generate AI BI report: ${msg}`,
+    });
+  }
 });
 
 // Mount Vite in dev or serve built assets in production

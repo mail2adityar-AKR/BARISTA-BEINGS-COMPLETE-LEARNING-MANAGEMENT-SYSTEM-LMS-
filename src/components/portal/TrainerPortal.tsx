@@ -4,19 +4,23 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  CalendarOff,
   CheckSquare,
   ClipboardCheck,
   FileText,
   FolderOpen,
   LayoutDashboard,
   Layers,
+  LifeBuoy,
   Plus,
+  Star,
+  TrendingUp,
   User,
   Users,
 } from 'lucide-react';
 import { useLms } from '../../context/LmsContext';
 import { formatDateShort, slugifyId } from '../../lib/validation';
-import { AttendanceStatus, PRACTICAL_SKILLS, PracticalAssessment } from '../../types/lms';
+import { AttendanceStatus, LeaveRequest, PRACTICAL_SKILLS, PracticalAssessment } from '../../types/lms';
 import {
   btnAccentCls,
   btnPrimaryCls,
@@ -28,6 +32,7 @@ import {
   StatTile,
   StatusLabel,
 } from '../common/UiPrimitives';
+import { FeedbackView, PerformanceAnalyticsView, TicketsView } from '../business/AcademicEngagementViews';
 import { NavItem, PortalShell } from './PortalShell';
 
 const NAV: NavItem[] = [
@@ -39,8 +44,12 @@ const NAV: NavItem[] = [
   { id: 'attendance', label: 'Attendance', icon: CheckSquare },
   { id: 'assignments', label: 'Assignments', icon: FileText },
   { id: 'practicals', label: 'Practical Assessments', icon: ClipboardCheck },
+  { id: 'performance', label: 'Performance Comments', icon: TrendingUp },
   { id: 'results', label: 'Results', icon: Award },
   { id: 'resources', label: 'Learning Resources', icon: FolderOpen },
+  { id: 'feedback', label: 'Feedback', icon: Star },
+  { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy },
+  { id: 'leaves', label: 'Leave Requests', icon: CalendarOff },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'profile', label: 'Profile', icon: User },
 ];
@@ -60,12 +69,16 @@ export const TrainerPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
     practicalAssessments,
     resources,
     announcements,
+    leaveRequests,
     upsertAttendance,
     upsertAssignment,
     upsertSubmission,
     upsertPracticalAssessment,
     upsertResource,
+    upsertLeaveRequest,
   } = useLms();
+
+  const [leaveForm, setLeaveForm] = useState({ type: 'casual' as LeaveRequest['type'], fromDate: '2027-01-20', toDate: '2027-01-21', reason: '' });
 
   const [section, setSection] = useState('dashboard');
   const activeTrainer = trainers.find((t) => t.id === previewTrainerId) || trainers[0];
@@ -569,6 +582,73 @@ export const TrainerPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
                     <td className="p-4 capitalize text-[#4a3325]">{r.category}</td>
                     <td className="p-4 text-[#4a3325]">{r.courseTitle}</td>
                     <td className="p-4 text-right tabular-nums text-[#4a3325]">{r.sizeMb.toFixed(1)} MB</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {section === 'performance' && <PerformanceAnalyticsView />}
+      {section === 'feedback' && <FeedbackView />}
+      {section === 'tickets' && <TicketsView actorName={activeTrainer?.name || 'Trainer'} actorRole="trainer" />}
+
+      {section === 'leaves' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!leaveForm.reason.trim()) return;
+              await upsertLeaveRequest({
+                id: `lv-${Date.now()}`,
+                staffId: activeTrainer?.id || 'trn-1',
+                staffName: activeTrainer?.name || 'Trainer',
+                type: leaveForm.type,
+                fromDate: leaveForm.fromDate,
+                toDate: leaveForm.toDate,
+                reason: leaveForm.reason,
+                status: 'pending',
+                isDemo: true,
+              });
+              setLeaveForm({ ...leaveForm, reason: '' });
+            }}
+            className="lg:col-span-5 bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl p-6 space-y-4"
+          >
+            <h2 className="font-display text-lg font-semibold">Request Leave</h2>
+            <FieldLabel label="Type">
+              <select className={inputCls} value={leaveForm.type} onChange={(e) => setLeaveForm({ ...leaveForm, type: e.target.value as LeaveRequest['type'] })}>
+                <option value="casual">Casual</option>
+                <option value="sick">Sick</option>
+                <option value="earned">Earned</option>
+                <option value="unpaid">Unpaid</option>
+              </select>
+            </FieldLabel>
+            <div className="grid grid-cols-2 gap-3">
+              <FieldLabel label="From"><input type="date" className={inputCls} value={leaveForm.fromDate} onChange={(e) => setLeaveForm({ ...leaveForm, fromDate: e.target.value })} /></FieldLabel>
+              <FieldLabel label="To"><input type="date" className={inputCls} value={leaveForm.toDate} onChange={(e) => setLeaveForm({ ...leaveForm, toDate: e.target.value })} /></FieldLabel>
+            </div>
+            <FieldLabel label="Reason" required><textarea rows={2} className={inputCls} value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} /></FieldLabel>
+            <button type="submit" className={btnPrimaryCls}>Submit Request</button>
+          </form>
+
+          <div className="lg:col-span-7 bg-[#fdfcfa] border border-[#dfd4c2] rounded-xl overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[#dfd4c2] text-left text-xs font-medium text-[#664935]">
+                  <th className="p-3.5">Staff</th>
+                  <th className="p-3.5">Type / Dates</th>
+                  <th className="p-3.5">Reason</th>
+                  <th className="p-3.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#efe8dc]">
+                {leaveRequests.map((lv) => (
+                  <tr key={lv.id}>
+                    <td className="p-3.5 font-medium">{lv.staffName}</td>
+                    <td className="p-3.5 text-xs capitalize tabular-nums">{lv.type} · {formatDateShort(lv.fromDate)}–{formatDateShort(lv.toDate)}</td>
+                    <td className="p-3.5 text-xs text-[#664935]">{lv.reason}</td>
+                    <td className="p-3.5"><StatusLabel value={lv.status} /></td>
                   </tr>
                 ))}
               </tbody>

@@ -6,22 +6,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Core identity and validation helpers
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function isSignedIn() { return request.auth != null; }
-    function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-    function isBootstrappedAdmin() {
-      return isVerified() && request.auth.token.email == 'mail2adityar@gmail.com';
-    }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isBootstrappedAdmin() { return isVerified() && request.auth.token.email == 'mail2adityar@gmail.com'; }
     function isAdmin() {
-      return isBootstrappedAdmin() ||
-        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isBootstrappedAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
     function isTrainer() {
       return isAdmin() || (
@@ -30,51 +24,32 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'trainer'
       );
     }
-    function isStaff() {
-      return isAdmin() || isTrainer();
-    }
-    function isOwner(uid) {
-      return isVerified() && request.auth.uid == uid;
-    }
-    function strOk(val, maxLen) {
-      return val is string && val.size() <= maxLen;
-    }
-    function reqStr(val, maxLen) {
-      return val is string && val.size() > 0 && val.size() <= maxLen;
-    }
+    function isStaff() { return isAdmin() || isTrainer(); }
+    function isOwner(uid) { return isVerified() && request.auth.uid == uid; }
+    function strOk(val, maxLen) { return val is string && val.size() <= maxLen; }
+    function reqStr(val, maxLen) { return val is string && val.size() > 0 && val.size() <= maxLen; }
 
-    // Startup connection probe doc (read-only)
-    match /test/connection {
-      allow get: if true;
-    }
+    match /test/connection { allow get: if true; }
 
-    // Admin allowlist
     match /admins/{uid} {
       allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin() && isValidId(uid);
     }
 
-    // User profiles (PII restricted to owner or admin; role immutable by non-admins)
     match /users/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
       allow create: if isVerified() && isValidId(uid) &&
-        incoming().uid == request.auth.uid &&
-        strOk(incoming().name, 160) &&
-        strOk(incoming().email, 200) &&
+        incoming().uid == request.auth.uid && strOk(incoming().name, 160) && strOk(incoming().email, 200) &&
         (isAdmin() || incoming().role == 'student');
       allow update: if isVerified() && isValidId(uid) && (
-        isAdmin() ||
-        (isOwner(uid) &&
-          incoming().role == existing().role &&
-          incoming().uid == existing().uid &&
+        isAdmin() || (isOwner(uid) && incoming().role == existing().role && incoming().uid == existing().uid &&
           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoUrl', 'updatedAt']))
       );
       allow delete: if isAdmin() && isValidId(uid);
     }
 
-    // Public catalog collections
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId);
       allow list: if true;
@@ -85,29 +60,24 @@ service cloud.firestore {
     match /courses/{courseId} {
       allow get: if isValidId(courseId) && (existing().published == true || isStaff());
       allow list: if existing().published == true || isStaff();
-      allow create, update: if isAdmin() && isValidId(courseId) &&
-        reqStr(incoming().title, 180) &&
-        incoming().feeInr is number && incoming().feeInr >= 0;
+      allow create, update: if isAdmin() && isValidId(courseId) && reqStr(incoming().title, 180) && incoming().feeInr is number && incoming().feeInr >= 0;
       allow delete: if isAdmin() && isValidId(courseId);
     }
 
     match /modules/{moduleId} {
       allow get: if isValidId(moduleId);
       allow list: if true;
-      allow create, update: if isStaff() && isValidId(moduleId) &&
-        reqStr(incoming().courseId, 128) && reqStr(incoming().title, 180);
+      allow create, update: if isStaff() && isValidId(moduleId) && reqStr(incoming().courseId, 128) && reqStr(incoming().title, 180);
       allow delete: if isAdmin() && isValidId(moduleId);
     }
 
     match /lessons/{lessonId} {
       allow get: if isValidId(lessonId);
       allow list: if true;
-      allow create, update: if isStaff() && isValidId(lessonId) &&
-        reqStr(incoming().courseId, 128) && reqStr(incoming().title, 180);
+      allow create, update: if isStaff() && isValidId(lessonId) && reqStr(incoming().courseId, 128) && reqStr(incoming().title, 180);
       allow delete: if isAdmin() && isValidId(lessonId);
     }
 
-    // Public trainer bios (NO PII stored here)
     match /trainers/{trainerId} {
       allow get: if isValidId(trainerId);
       allow list: if true;
@@ -115,23 +85,19 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(trainerId);
     }
 
-    // Private trainer contact PII
     match /trainerPrivate/{trainerId} {
       allow get: if isValidId(trainerId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin() && isValidId(trainerId);
     }
 
-    // Students (PII protected: admin, staff, or owning student)
     match /students/{studentId} {
       allow get: if isValidId(studentId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
-      allow create, update: if isAdmin() && isValidId(studentId) &&
-        reqStr(incoming().fullName, 160) && reqStr(incoming().email, 200);
+      allow create, update: if isAdmin() && isValidId(studentId) && reqStr(incoming().fullName, 160) && reqStr(incoming().email, 200);
       allow delete: if isAdmin() && isValidId(studentId);
     }
 
-    // Batches (public read for open discovery)
     match /batches/{batchId} {
       allow get: if isValidId(batchId);
       allow list: if true;
@@ -139,148 +105,232 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(batchId);
     }
 
-    // Class schedules
     match /schedules/{scheduleId} {
       allow get: if isValidId(scheduleId) && isVerified();
       allow list: if isVerified();
-      allow create, update: if isStaff() && isValidId(scheduleId) && reqStr(incoming().title, 180);
-      allow delete: if isStaff() && isValidId(scheduleId);
+      allow create, update, delete: if isStaff() && isValidId(scheduleId);
     }
 
-    // Enrollments
     match /enrollments/{enrollmentId} {
       allow get: if isValidId(enrollmentId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
-      allow create: if isAdmin() && isValidId(enrollmentId) &&
-        reqStr(incoming().studentId, 128) && reqStr(incoming().courseId, 128);
+      allow create: if isAdmin() && isValidId(enrollmentId) && reqStr(incoming().studentId, 128) && reqStr(incoming().courseId, 128);
       allow update: if isValidId(enrollmentId) && (
-        isStaff() ||
-        (isVerified() && existing().userId == request.auth.uid &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['completedLessonIds', 'progressPct', 'updatedAt']))
+        isStaff() || (isVerified() && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['completedLessonIds', 'progressPct', 'updatedAt']))
       );
       allow delete: if isAdmin() && isValidId(enrollmentId);
     }
 
-    // Attendance
     match /attendance/{attendanceId} {
       allow get: if isValidId(attendanceId) && isVerified();
       allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
-      allow create, update: if isStaff() && isValidId(attendanceId) &&
-        reqStr(incoming().studentId, 128) && reqStr(incoming().date, 40);
+      allow create, update: if isStaff() && isValidId(attendanceId) && reqStr(incoming().studentId, 128) && reqStr(incoming().date, 40);
       allow delete: if isAdmin() && isValidId(attendanceId);
     }
 
-    // Assignments
     match /assignments/{assignmentId} {
       allow get: if isValidId(assignmentId) && isVerified();
       allow list: if isVerified();
-      allow create, update: if isStaff() && isValidId(assignmentId) && reqStr(incoming().title, 180);
-      allow delete: if isStaff() && isValidId(assignmentId);
+      allow create, update, delete: if isStaff() && isValidId(assignmentId);
     }
 
-    // Submissions
     match /submissions/{submissionId} {
       allow get: if isValidId(submissionId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
-      allow create: if isVerified() && isValidId(submissionId) &&
-        reqStr(incoming().assignmentId, 128) &&
-        (isStaff() || incoming().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(submissionId) && (isStaff() || incoming().userId == request.auth.uid);
       allow update: if isValidId(submissionId) && (
-        isStaff() ||
-        (isVerified() && existing().userId == request.auth.uid &&
-          existing().status != 'graded' &&
+        isStaff() || (isVerified() && existing().userId == request.auth.uid && existing().status != 'graded' &&
           incoming().diff(existing()).affectedKeys().hasOnly(['content', 'submittedAt', 'attachmentName']))
       );
       allow delete: if isAdmin() && isValidId(submissionId);
     }
 
-    // Quizzes (answer keys isolated in /quizAnswerKeys)
     match /quizzes/{quizId} {
       allow get: if isValidId(quizId) && isVerified();
       allow list: if isVerified();
-      allow create, update: if isStaff() && isValidId(quizId) && reqStr(incoming().title, 180);
+      allow create, update: if isStaff() && isValidId(quizId);
       allow delete: if isAdmin() && isValidId(quizId);
     }
 
-    // Restricted quiz answer keys
     match /quizAnswerKeys/{quizId} {
       allow get, list: if isStaff();
       allow create, update, delete: if isStaff() && isValidId(quizId);
     }
 
-    // Quiz attempts
     match /quizAttempts/{attemptId} {
       allow get: if isValidId(attemptId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
-      allow create: if isVerified() && isValidId(attemptId) &&
-        (isStaff() || incoming().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(attemptId) && (isStaff() || incoming().userId == request.auth.uid);
       allow update: if isStaff() && isValidId(attemptId);
       allow delete: if isAdmin() && isValidId(attemptId);
     }
 
-    // Practical assessments
     match /practicalAssessments/{assessmentId} {
       allow get: if isValidId(assessmentId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
-      allow create, update: if isStaff() && isValidId(assessmentId) &&
-        reqStr(incoming().studentId, 128) &&
-        incoming().overallScorePct is number;
+      allow create, update: if isStaff() && isValidId(assessmentId);
       allow delete: if isAdmin() && isValidId(assessmentId);
     }
 
-    // Payments & Invoices
     match /payments/{paymentId} {
       allow get: if isValidId(paymentId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if isAdmin() || (isVerified() && existing().userId == request.auth.uid);
       allow create, update, delete: if isAdmin() && isValidId(paymentId);
     }
 
-    // Certificates (public verification allowed only for issued records)
     match /certificates/{certificateId} {
       allow get: if isValidId(certificateId) && (existing().status == 'issued' || isStaff() || (isVerified() && existing().userId == request.auth.uid));
       allow list: if existing().status == 'issued' || isStaff() || (isVerified() && existing().userId == request.auth.uid);
       allow create, update, delete: if isAdmin() && isValidId(certificateId);
     }
 
-    // Public admission inquiries (create open with strict consent/field guards; read/manage admin only)
     match /inquiries/{inquiryId} {
       allow get, list: if isAdmin();
-      allow create: if isValidId(inquiryId) &&
-        reqStr(incoming().fullName, 160) &&
-        reqStr(incoming().email, 200) &&
-        reqStr(incoming().phone, 40) &&
-        incoming().consent == true &&
-        incoming().status == 'new';
+      allow create: if isValidId(inquiryId) && reqStr(incoming().fullName, 160) && reqStr(incoming().email, 200) && reqStr(incoming().phone, 40) && incoming().consent == true && incoming().status == 'new';
       allow update, delete: if isAdmin() && isValidId(inquiryId);
     }
 
-    // Announcements & notifications
     match /announcements/{announcementId} {
-      allow get: if isValidId(announcementId) && isVerified();
-      allow list: if isVerified();
+      allow get, list: if isVerified();
       allow create, update, delete: if isStaff() && isValidId(announcementId);
     }
 
-    // Learning resource file metadata
     match /resources/{resourceId} {
-      allow get: if isValidId(resourceId) && isVerified();
-      allow list: if isVerified();
-      allow create, update: if isStaff() && isValidId(resourceId) && reqStr(incoming().title, 180);
+      allow get, list: if isVerified();
+      allow create, update: if isStaff() && isValidId(resourceId);
       allow delete: if isAdmin() && isValidId(resourceId);
     }
 
-    // System settings
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && (settingId == 'organization' || isAdmin());
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin() && isValidId(settingId);
     }
 
-    // Immutable audit logs
     match /auditLogs/{logId} {
       allow get, list: if isAdmin();
       allow create: if isStaff() && isValidId(logId) && reqStr(incoming().action, 160);
       allow update, delete: if false;
+    }
+
+    // --- Business Management & Extended LMS Collections ---
+    match /branches/{branchId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin() && isValidId(branchId);
+    }
+
+    match /crmLeads/{leadId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(leadId);
+    }
+
+    match /expenses/{expenseId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(expenseId);
+    }
+
+    match /vendorPayments/{vpId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(vpId);
+    }
+
+    match /staff/{staffId} {
+      allow get, list: if isStaff();
+      allow create, update, delete: if isAdmin() && isValidId(staffId);
+    }
+
+    match /leaveRequests/{leaveId} {
+      allow get, list: if isStaff();
+      allow create: if isStaff() && isValidId(leaveId);
+      allow update, delete: if isAdmin() && isValidId(leaveId);
+    }
+
+    match /payroll/{payrollId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(payrollId);
+    }
+
+    match /inventory/{itemId} {
+      allow get, list: if isStaff();
+      allow create, update: if isStaff() && isValidId(itemId);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /equipment/{eqId} {
+      allow get, list: if isStaff();
+      allow create, update: if isStaff() && isValidId(eqId);
+      allow delete: if isAdmin() && isValidId(eqId);
+    }
+
+    match /suppliers/{supId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(supId);
+    }
+
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(ticketId) && reqStr(incoming().subject, 200);
+      allow update: if isValidId(ticketId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    match /rooms/{roomId} {
+      allow get, list: if isVerified();
+      allow create, update, delete: if isAdmin() && isValidId(roomId);
+    }
+
+    match /questionBank/{qId} {
+      allow get, list: if isStaff();
+      allow create, update, delete: if isStaff() && isValidId(qId);
+    }
+
+    match /feedback/{fbId} {
+      allow get: if isValidId(fbId) && (isStaff() || (existing().approvedForPublic == true && existing().consentToPublish == true));
+      allow list: if isStaff() || (existing().approvedForPublic == true && existing().consentToPublish == true);
+      allow create: if isVerified() && isValidId(fbId) && reqStr(incoming().subject, 160);
+      allow update, delete: if isAdmin() && isValidId(fbId);
+    }
+
+    match /employers/{empId} {
+      allow get, list: if isVerified();
+      allow create, update, delete: if isAdmin() && isValidId(empId);
+    }
+
+    match /jobs/{jobId} {
+      allow get, list: if isVerified();
+      allow create, update, delete: if isAdmin() && isValidId(jobId);
+    }
+
+    match /jobApplications/{appId} {
+      allow get: if isValidId(appId) && (isStaff() || (isVerified() && existing().userId == request.auth.uid));
+      allow list: if isStaff() || (isVerified() && existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(appId);
+      allow update: if isAdmin() && isValidId(appId);
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    match /alumni/{alumniId} {
+      allow get, list: if isVerified();
+      allow create, update: if isValidId(alumniId) && (isAdmin() || (isVerified() && incoming().userId == request.auth.uid));
+      allow delete: if isAdmin() && isValidId(alumniId);
+    }
+
+    match /automations/{ruleId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(ruleId);
+    }
+
+    match /messageTemplates/{tplId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(tplId);
+    }
+
+    match /roles/{roleId} {
+      allow get, list, create, update, delete: if isAdmin() && isValidId(roleId);
+    }
+
+    match /importHistory/{impId} {
+      allow get, list, create: if isAdmin() && isValidId(impId);
+      allow update, delete: if false;
+    }
+
+    match /backups/{bkId} {
+      allow get, list, create, update: if isAdmin() && isValidId(bkId);
+      allow delete: if false;
     }
   }
 }

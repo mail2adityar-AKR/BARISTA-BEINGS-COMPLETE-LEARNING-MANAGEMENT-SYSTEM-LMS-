@@ -41,32 +41,86 @@ import {
   seedOrResetDemoDatabase,
 } from '../lib/firestoreStore';
 import {
+  DEFAULT_DASHBOARD_WIDGETS,
+  DEMO_ALUMNI,
+  DEMO_APPLICATIONS,
+  DEMO_AUTOMATIONS,
+  DEMO_BACKUPS,
+  DEMO_BRANCHES,
+  DEMO_CRM_LEADS,
+  DEMO_CUSTOM_ROLES,
+  DEMO_EMPLOYERS,
+  DEMO_EQUIPMENT,
+  DEMO_EXPENSES,
+  DEMO_FEEDBACK,
+  DEMO_IMPORT_HISTORY,
+  DEMO_INVENTORY,
+  DEMO_JOBS,
+  DEMO_LEAVE_REQUESTS,
+  DEMO_PAYROLL,
+  DEMO_QUESTION_BANK,
+  DEMO_ROOMS,
+  DEMO_STAFF,
+  DEMO_SUPPLIERS,
+  DEMO_TEMPLATES,
+  DEMO_TICKETS,
+  DEMO_VENDOR_PAYMENTS,
+} from '../data/businessDemoData';
+import {
   AcademySettings,
   AdmissionInquiry,
+  AlumniProfile,
   Announcement,
   Assignment,
   AssignmentSubmission,
   AttendanceRecord,
   AuditLog,
+  AutomationRule,
+  BackupRecord,
   Batch,
+  Branch,
   Category,
   Certificate,
   ClassSchedule,
   Course,
   CourseModule,
+  CrmLead,
+  CustomRole,
+  DashboardWidgetConfig,
+  Employer,
   Enrollment,
+  EquipmentAsset,
+  Expense,
+  FeedbackEntry,
+  ImportHistoryItem,
   IntegrationStatus,
+  InventoryItem,
+  JobApplication,
+  JobPosting,
+  LeaveRequest,
   Lesson,
+  MessageTemplate,
   Payment,
+  PayrollRecord,
   PracticalAssessment,
+  QuestionBankItem,
   Quiz,
   QuizAttempt,
   ResourceMeta,
+  StaffMember,
   Student,
+  Supplier,
+  SupportTicket,
+  TicketReply,
   TrainerPrivate,
   TrainerPublic,
+  TrainingRoom,
   UserRole,
+  VendorPayment,
 } from '../types/lms';
+
+const WIDGETS_STORAGE_KEY = 'bb_lms_dashboard_widgets_v1';
+const DATE_RANGE_STORAGE_KEY = 'bb_lms_dashboard_range_v1';
 
 export type PortalView = 'admin' | 'trainer' | 'student';
 
@@ -156,6 +210,74 @@ interface LmsContextValue {
   deleteResource: (id: string) => Promise<void>;
   saveSettings: (next: AcademySettings) => Promise<void>;
   verifyCertificateByCode: (code: string) => Promise<Certificate | null>;
+
+  // Module 1–20 state
+  branches: Branch[];
+  crmLeads: CrmLead[];
+  expenses: Expense[];
+  vendorPayments: VendorPayment[];
+  staff: StaffMember[];
+  leaveRequests: LeaveRequest[];
+  payroll: PayrollRecord[];
+  inventory: InventoryItem[];
+  equipment: EquipmentAsset[];
+  suppliers: Supplier[];
+  tickets: SupportTicket[];
+  rooms: TrainingRoom[];
+  questionBank: QuestionBankItem[];
+  feedback: FeedbackEntry[];
+  employers: Employer[];
+  jobs: JobPosting[];
+  jobApplications: JobApplication[];
+  alumni: AlumniProfile[];
+  automations: AutomationRule[];
+  messageTemplates: MessageTemplate[];
+  customRoles: CustomRole[];
+  importHistory: ImportHistoryItem[];
+  backups: BackupRecord[];
+  dashboardWidgets: DashboardWidgetConfig[];
+  dashboardDateRange: string;
+
+  // Module 1–20 actions
+  upsertBranch: (item: Branch) => Promise<void>;
+  deleteBranch: (id: string) => Promise<void>;
+  upsertLead: (item: CrmLead) => Promise<void>;
+  deleteLead: (id: string) => Promise<void>;
+  convertLeadToStudent: (lead: CrmLead, batchId?: string) => Promise<void>;
+  upsertExpense: (item: Expense) => Promise<void>;
+  deleteExpense: (id: string) => Promise<void>;
+  upsertVendorPayment: (item: VendorPayment) => Promise<void>;
+  upsertStaff: (item: StaffMember) => Promise<void>;
+  deleteStaff: (id: string) => Promise<void>;
+  upsertLeaveRequest: (item: LeaveRequest) => Promise<void>;
+  upsertPayroll: (item: PayrollRecord) => Promise<void>;
+  upsertInventory: (item: InventoryItem) => Promise<void>;
+  deleteInventory: (id: string) => Promise<void>;
+  transferInventoryStock: (itemId: string, toBranchId: string, qty: number) => Promise<void>;
+  upsertEquipment: (item: EquipmentAsset) => Promise<void>;
+  upsertSupplier: (item: Supplier) => Promise<void>;
+  upsertTicket: (item: SupportTicket) => Promise<void>;
+  deleteTicket: (id: string) => Promise<void>;
+  addTicketReply: (ticketId: string, reply: TicketReply) => Promise<void>;
+  upsertRoom: (item: TrainingRoom) => Promise<void>;
+  checkScheduleConflicts: (draft: { id?: string; date: string; startTime: string; endTime: string; trainerId: string; roomId?: string; equipmentIds?: string[] }) => string[];
+  upsertQuestionBank: (item: QuestionBankItem) => Promise<void>;
+  deleteQuestionBank: (id: string) => Promise<void>;
+  upsertFeedback: (item: FeedbackEntry) => Promise<void>;
+  upsertEmployer: (item: Employer) => Promise<void>;
+  upsertJob: (item: JobPosting) => Promise<void>;
+  upsertJobApplication: (item: JobApplication) => Promise<void>;
+  upsertAlumni: (item: AlumniProfile) => Promise<void>;
+  promoteStudentToAlumni: (student: Student) => Promise<void>;
+  upsertAutomation: (item: AutomationRule) => Promise<void>;
+  runAutomationRule: (ruleId: string, eventKey: string) => Promise<boolean>;
+  upsertMessageTemplate: (item: MessageTemplate) => Promise<void>;
+  upsertCustomRole: (item: CustomRole) => Promise<void>;
+  deleteCustomRole: (id: string) => Promise<void>;
+  recordImportHistory: (item: ImportHistoryItem) => Promise<void>;
+  createBackupRequest: (item: BackupRecord) => Promise<void>;
+  saveDashboardWidgets: (next: DashboardWidgetConfig[], range?: string) => void;
+  resetDashboardWidgets: () => void;
 }
 
 const LmsContext = createContext<LmsContextValue | null>(null);
@@ -196,6 +318,50 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_SETTINGS);
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
+
+  // Module 1–20 state
+  const [branches, setBranches] = useState<Branch[]>(DEMO_BRANCHES);
+  const [crmLeads, setCrmLeads] = useState<CrmLead[]>(DEMO_CRM_LEADS);
+  const [expenses, setExpenses] = useState<Expense[]>(DEMO_EXPENSES);
+  const [vendorPayments, setVendorPayments] = useState<VendorPayment[]>(DEMO_VENDOR_PAYMENTS);
+  const [staff, setStaff] = useState<StaffMember[]>(DEMO_STAFF);
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(DEMO_LEAVE_REQUESTS);
+  const [payroll, setPayroll] = useState<PayrollRecord[]>(DEMO_PAYROLL);
+  const [inventory, setInventory] = useState<InventoryItem[]>(DEMO_INVENTORY);
+  const [equipment, setEquipment] = useState<EquipmentAsset[]>(DEMO_EQUIPMENT);
+  const [suppliers, setSuppliers] = useState<Supplier[]>(DEMO_SUPPLIERS);
+  const [tickets, setTickets] = useState<SupportTicket[]>(DEMO_TICKETS);
+  const [rooms, setRooms] = useState<TrainingRoom[]>(DEMO_ROOMS);
+  const [questionBank, setQuestionBank] = useState<QuestionBankItem[]>(DEMO_QUESTION_BANK);
+  const [feedback, setFeedback] = useState<FeedbackEntry[]>(DEMO_FEEDBACK);
+  const [employers, setEmployers] = useState<Employer[]>(DEMO_EMPLOYERS);
+  const [jobs, setJobs] = useState<JobPosting[]>(DEMO_JOBS);
+  const [jobApplications, setJobApplications] = useState<JobApplication[]>(DEMO_APPLICATIONS);
+  const [alumni, setAlumni] = useState<AlumniProfile[]>(DEMO_ALUMNI);
+  const [automations, setAutomations] = useState<AutomationRule[]>(DEMO_AUTOMATIONS);
+  const [messageTemplates, setMessageTemplates] = useState<MessageTemplate[]>(DEMO_TEMPLATES);
+  const [customRoles, setCustomRoles] = useState<CustomRole[]>(DEMO_CUSTOM_ROLES);
+  const [importHistory, setImportHistory] = useState<ImportHistoryItem[]>(DEMO_IMPORT_HISTORY);
+  const [backups, setBackups] = useState<BackupRecord[]>(DEMO_BACKUPS);
+  const [dashboardWidgets, setDashboardWidgets] = useState<DashboardWidgetConfig[]>(() => {
+    try {
+      const saved = localStorage.getItem(WIDGETS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_DASHBOARD_WIDGETS;
+  });
+  const [dashboardDateRange, setDashboardDateRange] = useState<string>(() => {
+    try {
+      return localStorage.getItem(DATE_RANGE_STORAGE_KEY) || 'Q4 2026 (Sep–Dec 2026)';
+    } catch {
+      return 'Q4 2026 (Sep–Dec 2026)';
+    }
+  });
 
   const isAdmin = userRole === 'super_admin' || userRole === 'admin';
 
@@ -364,6 +530,80 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (settingsSnap && settingsSnap.exists()) {
             setSettings({ ...DEFAULT_SETTINGS, ...(settingsSnap.data() as Partial<AcademySettings>) });
           }
+
+          // Hydrate Module 1–20 collections for admins
+          const [
+            allBranches,
+            allLeads,
+            allExpenses,
+            allVendorPay,
+            allStaff,
+            allLeaves,
+            allPayroll,
+            allInv,
+            allEquip,
+            allSuppliers,
+            allTickets,
+            allRooms,
+            allQb,
+            allFeedback,
+            allEmployers,
+            allJobs,
+            allApps,
+            allAlumni,
+            allAutos,
+            allTpls,
+            allRoles,
+            allImports,
+            allBackups,
+          ] = await Promise.all([
+            fetchCollectionSafe<Branch>('branches', 60).catch(() => []),
+            fetchCollectionSafe<CrmLead>('crmLeads', 200).catch(() => []),
+            fetchCollectionSafe<Expense>('expenses', 200).catch(() => []),
+            fetchCollectionSafe<VendorPayment>('vendorPayments', 150).catch(() => []),
+            fetchCollectionSafe<StaffMember>('staff', 120).catch(() => []),
+            fetchCollectionSafe<LeaveRequest>('leaveRequests', 120).catch(() => []),
+            fetchCollectionSafe<PayrollRecord>('payroll', 150).catch(() => []),
+            fetchCollectionSafe<InventoryItem>('inventory', 200).catch(() => []),
+            fetchCollectionSafe<EquipmentAsset>('equipment', 120).catch(() => []),
+            fetchCollectionSafe<Supplier>('suppliers', 80).catch(() => []),
+            fetchCollectionSafe<SupportTicket>('tickets', 150).catch(() => []),
+            fetchCollectionSafe<TrainingRoom>('rooms', 60).catch(() => []),
+            fetchCollectionSafe<QuestionBankItem>('questionBank', 200).catch(() => []),
+            fetchCollectionSafe<FeedbackEntry>('feedback', 150).catch(() => []),
+            fetchCollectionSafe<Employer>('employers', 100).catch(() => []),
+            fetchCollectionSafe<JobPosting>('jobs', 100).catch(() => []),
+            fetchCollectionSafe<JobApplication>('jobApplications', 150).catch(() => []),
+            fetchCollectionSafe<AlumniProfile>('alumni', 150).catch(() => []),
+            fetchCollectionSafe<AutomationRule>('automations', 80).catch(() => []),
+            fetchCollectionSafe<MessageTemplate>('messageTemplates', 80).catch(() => []),
+            fetchCollectionSafe<CustomRole>('roles', 50).catch(() => []),
+            fetchCollectionSafe<ImportHistoryItem>('importHistory', 80).catch(() => []),
+            fetchCollectionSafe<BackupRecord>('backups', 60).catch(() => []),
+          ]);
+          if (allBranches.length) setBranches(allBranches);
+          if (allLeads.length) setCrmLeads(allLeads);
+          if (allExpenses.length) setExpenses(allExpenses);
+          if (allVendorPay.length) setVendorPayments(allVendorPay);
+          if (allStaff.length) setStaff(allStaff);
+          if (allLeaves.length) setLeaveRequests(allLeaves);
+          if (allPayroll.length) setPayroll(allPayroll);
+          if (allInv.length) setInventory(allInv);
+          if (allEquip.length) setEquipment(allEquip);
+          if (allSuppliers.length) setSuppliers(allSuppliers);
+          if (allTickets.length) setTickets(allTickets);
+          if (allRooms.length) setRooms(allRooms);
+          if (allQb.length) setQuestionBank(allQb);
+          if (allFeedback.length) setFeedback(allFeedback);
+          if (allEmployers.length) setEmployers(allEmployers);
+          if (allJobs.length) setJobs(allJobs);
+          if (allApps.length) setJobApplications(allApps);
+          if (allAlumni.length) setAlumni(allAlumni);
+          if (allAutos.length) setAutomations(allAutos);
+          if (allTpls.length) setMessageTemplates(allTpls);
+          if (allRoles.length) setCustomRoles(allRoles);
+          if (allImports.length) setImportHistory(allImports);
+          if (allBackups.length) setBackups(allBackups);
         }
       }
     } finally {
@@ -437,6 +677,19 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       next[idx] = item;
       return next;
     });
+    if (auditLabel) {
+      setAuditLogs((prev) => [
+        {
+          id: `aud-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+          actorEmail: actor,
+          action: auditLabel,
+          entityType: col,
+          entityId: item.id,
+          timestamp: new Date().toISOString(),
+        },
+        ...prev.slice(0, 149),
+      ]);
+    }
     if (user && (!requireAdmin || isAdmin)) {
       try {
         await saveDocument(col, item);
@@ -733,6 +986,363 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return certificates.find((c) => c.certificateCode.toUpperCase() === normalized) || null;
   };
 
+  // ==================== MODULE 1–20 ACTIONS ====================
+
+  const upsertBranch = async (item: Branch) => {
+    await persistOrLocal('branches', item, setBranches, `Saved branch ${item.name}`, true);
+    notify(`Branch "${item.name}" saved.`, 'success');
+  };
+  const deleteBranch = async (id: string) => {
+    await deleteOrLocal('branches', id, setBranches, 'Deleted branch');
+    notify('Branch removed.', 'info');
+  };
+
+  const upsertLead = async (item: CrmLead) => {
+    await persistOrLocal('crmLeads', item, setCrmLeads, `Saved CRM lead ${item.fullName}`, true);
+    notify(`Lead "${item.fullName}" updated.`, 'success');
+  };
+  const deleteLead = async (id: string) => {
+    await deleteOrLocal('crmLeads', id, setCrmLeads, 'Deleted CRM lead');
+    notify('Lead removed.', 'info');
+  };
+
+  const convertLeadToStudent = async (lead: CrmLead, batchId?: string) => {
+    if (lead.convertedStudentId) {
+      notify('This lead has already been converted into a student record.', 'info');
+      return;
+    }
+    const chosenBatch = batches.find((b) => b.id === batchId) || batches.find((b) => b.courseId === lead.courseId) || batches[0];
+    const course = courses.find((c) => c.id === lead.courseId) || courses[0];
+    const studentId = `stu-${Date.now()}`;
+    const studentCode = `BB-STU-${String(1031 + students.length)}`;
+    const today = new Date().toISOString().slice(0, 10);
+    const student: Student = {
+      id: studentId,
+      studentCode,
+      fullName: lead.fullName,
+      email: lead.email,
+      phone: lead.phone,
+      address: lead.city,
+      city: lead.city,
+      branchId: lead.branchId,
+      registrationDate: today,
+      courseId: course.id,
+      courseTitle: course.title,
+      batchId: chosenBatch?.id || '',
+      batchName: chosenBatch?.name || 'Unassigned',
+      mode: chosenBatch?.mode || course.mode,
+      enrollmentStatus: 'active',
+      paymentStatus: 'pending',
+      progressPct: 0,
+      attendancePct: 100,
+      isDemo: true,
+    };
+    const enrollment: Enrollment = {
+      id: `enr-${studentId}`,
+      studentId,
+      studentName: student.fullName,
+      courseId: course.id,
+      courseTitle: course.title,
+      batchId: student.batchId,
+      mode: student.mode,
+      status: 'active',
+      completedLessonIds: [],
+      progressPct: 0,
+      enrolledAt: today,
+      isDemo: true,
+    };
+    const payment: Payment = {
+      id: `pay-${studentId}`,
+      invoiceNumber: `INV-2027-${String(5100 + payments.length)}`,
+      studentId,
+      studentName: student.fullName,
+      courseId: course.id,
+      courseTitle: course.title,
+      branchId: lead.branchId,
+      totalFeeInr: course.feeInr,
+      discountInr: 0,
+      paidAmountInr: 0,
+      balanceInr: course.feeInr,
+      status: 'pending',
+      dueDate: chosenBatch?.startDate || today,
+      gatewayStatus: 'Awaiting invoice settlement',
+      reconciled: false,
+      installments: [
+        { label: 'Full Course Fee', amountInr: course.feeInr, dueDate: chosenBatch?.startDate || today, status: 'pending' },
+      ],
+      isDemo: true,
+    };
+    await upsertStudent(student);
+    await upsertEnrollment(enrollment);
+    await upsertPayment(payment);
+    if (chosenBatch) {
+      await upsertBatch({ ...chosenBatch, enrolledCount: chosenBatch.enrolledCount + 1 });
+    }
+    await upsertLead({ ...lead, stage: 'admission_confirmed', convertedStudentId: studentId });
+    notify(`Converted ${lead.fullName} into student ${studentCode} with enrollment & invoice.`, 'success');
+  };
+
+  const upsertExpense = async (item: Expense) => {
+    await persistOrLocal('expenses', item, setExpenses, `Recorded expense ${item.title}`, true);
+    notify(`Expense "${item.title}" saved.`, 'success');
+  };
+  const deleteExpense = async (id: string) => {
+    await deleteOrLocal('expenses', id, setExpenses, 'Deleted expense');
+    notify('Expense deleted.', 'info');
+  };
+  const upsertVendorPayment = async (item: VendorPayment) => {
+    await persistOrLocal('vendorPayments', item, setVendorPayments, `Updated payout ${item.payeeName}`, true);
+    notify(`Payout record for ${item.payeeName} saved.`, 'success');
+  };
+
+  const upsertStaff = async (item: StaffMember) => {
+    await persistOrLocal('staff', item, setStaff, `Saved staff profile ${item.fullName}`, true);
+    notify(`Staff profile "${item.fullName}" saved.`, 'success');
+  };
+  const deleteStaff = async (id: string) => {
+    await deleteOrLocal('staff', id, setStaff, 'Deleted staff profile');
+    notify('Staff profile removed.', 'info');
+  };
+  const upsertLeaveRequest = async (item: LeaveRequest) => {
+    await persistOrLocal('leaveRequests', item, setLeaveRequests, `Leave ${item.status} for ${item.staffName}`);
+    notify(`Leave request (${item.status}) saved.`, 'success');
+  };
+  const upsertPayroll = async (item: PayrollRecord) => {
+    await persistOrLocal('payroll', item, setPayroll, `Payroll ${item.status} for ${item.staffName}`, true);
+    notify(`Payroll for ${item.staffName} marked ${item.status.replace('_', ' ')}.`, 'success');
+  };
+
+  const upsertInventory = async (item: InventoryItem) => {
+    await persistOrLocal('inventory', item, setInventory, `Updated stock ${item.name}`, true);
+    notify(`Inventory "${item.name}" saved.`, 'success');
+  };
+  const deleteInventory = async (id: string) => {
+    await deleteOrLocal('inventory', id, setInventory, 'Deleted inventory item');
+    notify('Inventory item removed.', 'info');
+  };
+  const transferInventoryStock = async (itemId: string, toBranchId: string, qty: number) => {
+    const src = inventory.find((i) => i.id === itemId);
+    if (!src || qty <= 0 || qty > src.quantity || src.branchId === toBranchId) {
+      notify('Invalid transfer quantity or destination branch.', 'error');
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    await upsertInventory({ ...src, quantity: src.quantity - qty, lastUpdated: today });
+    const destExisting = inventory.find((i) => i.sku === src.sku && i.branchId === toBranchId);
+    if (destExisting) {
+      await upsertInventory({ ...destExisting, quantity: destExisting.quantity + qty, lastUpdated: today });
+    } else {
+      await upsertInventory({
+        ...src,
+        id: `inv-${Date.now()}`,
+        branchId: toBranchId,
+        quantity: qty,
+        lastUpdated: today,
+      });
+    }
+    const destName = branches.find((b) => b.id === toBranchId)?.name || toBranchId;
+    notify(`Transferred ${qty} ${src.unit} of ${src.name} to ${destName}.`, 'success');
+  };
+  const upsertEquipment = async (item: EquipmentAsset) => {
+    await persistOrLocal('equipment', item, setEquipment, `Saved equipment ${item.equipmentCode}`, true);
+    notify(`Equipment "${item.name}" saved.`, 'success');
+  };
+  const upsertSupplier = async (item: Supplier) => {
+    await persistOrLocal('suppliers', item, setSuppliers, `Saved supplier ${item.name}`, true);
+    notify(`Supplier "${item.name}" saved.`, 'success');
+  };
+
+  const upsertTicket = async (item: SupportTicket) => {
+    await persistOrLocal('tickets', item, setTickets, `Ticket ${item.ticketNumber} (${item.status})`);
+    notify(`Ticket ${item.ticketNumber} saved.`, 'success');
+  };
+  const deleteTicket = async (id: string) => {
+    await deleteOrLocal('tickets', id, setTickets, 'Deleted support ticket');
+    notify('Ticket removed.', 'info');
+  };
+  const addTicketReply = async (ticketId: string, reply: TicketReply) => {
+    const t = tickets.find((x) => x.id === ticketId);
+    if (!t) return;
+    await upsertTicket({ ...t, replies: [...t.replies, reply] });
+  };
+
+  const upsertRoom = async (item: TrainingRoom) => {
+    await persistOrLocal('rooms', item, setRooms, `Saved room ${item.name}`, true);
+    notify(`Training room "${item.name}" saved.`, 'success');
+  };
+
+  const checkScheduleConflicts = useCallback(
+    (draft: { id?: string; date: string; startTime: string; endTime: string; trainerId: string; roomId?: string; equipmentIds?: string[] }) => {
+      const conflicts: string[] = [];
+      const toMinutes = (hhmm: string) => {
+        const [h, m] = (hhmm || '00:00').split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      };
+      const dStart = toMinutes(draft.startTime);
+      const dEnd = toMinutes(draft.endTime);
+      schedules.forEach((s) => {
+        if (s.id === draft.id || s.status === 'cancelled' || s.date !== draft.date) return;
+        const sStart = toMinutes(s.startTime);
+        const sEnd = toMinutes(s.endTime);
+        const overlaps = dStart < sEnd && sStart < dEnd;
+        if (!overlaps) return;
+        if (draft.trainerId && s.trainerId === draft.trainerId) {
+          conflicts.push(`Trainer conflict: ${s.trainerName} is booked for "${s.title}" (${s.startTime}–${s.endTime}).`);
+        }
+        if (draft.roomId && s.roomId && s.roomId === draft.roomId) {
+          const roomName = rooms.find((r) => r.id === draft.roomId)?.name || draft.roomId;
+          conflicts.push(`Room conflict: ${roomName} is booked for "${s.title}" (${s.startTime}–${s.endTime}).`);
+        }
+        if (draft.equipmentIds?.length && s.equipmentIds?.length) {
+          const shared = draft.equipmentIds.filter((eid) => s.equipmentIds?.includes(eid));
+          shared.forEach((eid) => {
+            const eqName = equipment.find((e) => e.id === eid)?.name || eid;
+            conflicts.push(`Equipment conflict: ${eqName} is reserved for "${s.title}" (${s.startTime}–${s.endTime}).`);
+          });
+        }
+      });
+      return conflicts;
+    },
+    [schedules, rooms, equipment],
+  );
+
+  const upsertQuestionBank = async (item: QuestionBankItem) => {
+    await persistOrLocal('questionBank', item, setQuestionBank, `Saved question ${item.category}`);
+    notify('Question saved to bank.', 'success');
+  };
+  const deleteQuestionBank = async (id: string) => {
+    await deleteOrLocal('questionBank', id, setQuestionBank, 'Deleted question bank item');
+    notify('Question removed.', 'info');
+  };
+
+  const upsertFeedback = async (item: FeedbackEntry) => {
+    const safeItem: FeedbackEntry = {
+      ...item,
+      approvedForPublic: item.consentToPublish ? item.approvedForPublic : false,
+    };
+    await persistOrLocal('feedback', safeItem, setFeedback, `Feedback recorded for ${safeItem.subject}`);
+    notify('Feedback saved.', 'success');
+  };
+
+  const upsertEmployer = async (item: Employer) => {
+    await persistOrLocal('employers', item, setEmployers, `Saved employer ${item.companyName}`, true);
+    notify(`Employer "${item.companyName}" saved.`, 'success');
+  };
+  const upsertJob = async (item: JobPosting) => {
+    await persistOrLocal('jobs', item, setJobs, `Saved job ${item.title}`, true);
+    notify(`Job posting "${item.title}" saved.`, 'success');
+  };
+  const upsertJobApplication = async (item: JobApplication) => {
+    await persistOrLocal('jobApplications', item, setJobApplications, `Application ${item.status} for ${item.studentName}`);
+    notify(`Application updated (${item.status.replace('_', ' ')}).`, 'success');
+  };
+
+  const upsertAlumni = async (item: AlumniProfile) => {
+    await persistOrLocal('alumni', item, setAlumni, `Saved alumni profile ${item.fullName}`);
+    notify(`Alumni profile "${item.fullName}" saved.`, 'success');
+  };
+  const promoteStudentToAlumni = async (student: Student) => {
+    if (alumni.some((a) => a.studentId === student.id)) {
+      notify(`${student.fullName} is already in the alumni directory.`, 'info');
+      return;
+    }
+    const profile: AlumniProfile = {
+      id: `alm-${student.id}`,
+      studentId: student.id,
+      fullName: student.fullName,
+      courseCompleted: student.courseTitle,
+      graduationYear: new Date().getFullYear(),
+      currentRole: 'Barista Graduate',
+      company: 'Seeking Placement',
+      city: student.city,
+      openToReferrals: false,
+      verified: true,
+      bio: `Completed ${student.courseTitle} at Barista Beings.`,
+      isDemo: true,
+    };
+    await upsertAlumni(profile);
+  };
+
+  const upsertAutomation = async (item: AutomationRule) => {
+    await persistOrLocal('automations', item, setAutomations, `Saved automation ${item.name}`, true);
+    notify(`Automation rule "${item.name}" saved.`, 'success');
+  };
+  const runAutomationRule = async (ruleId: string, eventKey: string): Promise<boolean> => {
+    const rule = automations.find((r) => r.id === ruleId);
+    if (!rule) return false;
+    if (!rule.active) {
+      notify('Rule is paused. Activate it before running.', 'error');
+      return false;
+    }
+    if (rule.lastIdempotencyKey === eventKey) {
+      notify(`Skipped duplicate execution for key "${eventKey}" (idempotency guard).`, 'info');
+      return false;
+    }
+    await persistOrLocal<AutomationRule>(
+      'automations',
+      {
+        ...rule,
+        lastRunAt: new Date().toISOString().slice(0, 10),
+        runCount: rule.runCount + 1,
+        lastIdempotencyKey: eventKey,
+      },
+      setAutomations,
+      `Executed automation ${rule.name} [${eventKey}]`,
+      true,
+    );
+    notify(`Executed "${rule.name}" once (in-app simulation). External channels require provider setup.`, 'success');
+    return true;
+  };
+
+  const upsertMessageTemplate = async (item: MessageTemplate) => {
+    await persistOrLocal('messageTemplates', item, setMessageTemplates, `Saved template ${item.name}`, true);
+    notify(`Template "${item.name}" saved.`, 'success');
+  };
+
+  const upsertCustomRole = async (item: CustomRole) => {
+    await persistOrLocal('roles', item, setCustomRoles, `Saved role ${item.name}`, true);
+    notify(`Role "${item.name}" saved.`, 'success');
+  };
+  const deleteCustomRole = async (id: string) => {
+    await deleteOrLocal('roles', id, setCustomRoles, 'Deleted custom role');
+    notify('Role deleted.', 'info');
+  };
+
+  const recordImportHistory = async (item: ImportHistoryItem) => {
+    await persistOrLocal('importHistory', item, setImportHistory, `Bulk imported ${item.importedRows} ${item.entityType}`, true);
+  };
+
+  const createBackupRequest = async (item: BackupRecord) => {
+    await persistOrLocal('backups', item, setBackups, `Logged backup/restore request ${item.label}`, true);
+    notify('Request recorded. Live cloud backup/restore executes only via configured GCP Firestore exports.', 'info');
+  };
+
+  const saveDashboardWidgets = (next: DashboardWidgetConfig[], range?: string) => {
+    setDashboardWidgets(next);
+    try {
+      localStorage.setItem(WIDGETS_STORAGE_KEY, JSON.stringify(next));
+      if (range) {
+        setDashboardDateRange(range);
+        localStorage.setItem(DATE_RANGE_STORAGE_KEY, range);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    notify('Dashboard layout preferences saved.', 'success');
+  };
+
+  const resetDashboardWidgets = () => {
+    setDashboardWidgets(DEFAULT_DASHBOARD_WIDGETS);
+    setDashboardDateRange('Q4 2026 (Sep–Dec 2026)');
+    try {
+      localStorage.removeItem(WIDGETS_STORAGE_KEY);
+      localStorage.removeItem(DATE_RANGE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    notify('Dashboard layout restored to defaults.', 'info');
+  };
+
   return (
     <LmsContext.Provider
       value={{
@@ -812,6 +1422,70 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteResource,
         saveSettings,
         verifyCertificateByCode,
+        branches,
+        crmLeads,
+        expenses,
+        vendorPayments,
+        staff,
+        leaveRequests,
+        payroll,
+        inventory,
+        equipment,
+        suppliers,
+        tickets,
+        rooms,
+        questionBank,
+        feedback,
+        employers,
+        jobs,
+        jobApplications,
+        alumni,
+        automations,
+        messageTemplates,
+        customRoles,
+        importHistory,
+        backups,
+        dashboardWidgets,
+        dashboardDateRange,
+        upsertBranch,
+        deleteBranch,
+        upsertLead,
+        deleteLead,
+        convertLeadToStudent,
+        upsertExpense,
+        deleteExpense,
+        upsertVendorPayment,
+        upsertStaff,
+        deleteStaff,
+        upsertLeaveRequest,
+        upsertPayroll,
+        upsertInventory,
+        deleteInventory,
+        transferInventoryStock,
+        upsertEquipment,
+        upsertSupplier,
+        upsertTicket,
+        deleteTicket,
+        addTicketReply,
+        upsertRoom,
+        checkScheduleConflicts,
+        upsertQuestionBank,
+        deleteQuestionBank,
+        upsertFeedback,
+        upsertEmployer,
+        upsertJob,
+        upsertJobApplication,
+        upsertAlumni,
+        promoteStudentToAlumni,
+        upsertAutomation,
+        runAutomationRule,
+        upsertMessageTemplate,
+        upsertCustomRole,
+        deleteCustomRole,
+        recordImportHistory,
+        createBackupRequest,
+        saveDashboardWidgets,
+        resetDashboardWidgets,
       }}
     >
       {children}
