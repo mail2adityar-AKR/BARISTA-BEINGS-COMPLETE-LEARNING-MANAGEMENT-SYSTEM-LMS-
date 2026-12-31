@@ -1,0 +1,508 @@
+{
+  "entities": {
+    "AdminDoc": {
+      "title": "Admin Allowlist Entry",
+      "description": "Grants Super Admin or Admin access to a verified user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated user account metadata and role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "trainer", "student"] },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "name", "email", "role", "active"]
+    },
+    "Category": {
+      "title": "Course Category",
+      "description": "Logical grouping for Barista Beings courses.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "slug": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "name", "slug"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Training course offering across online, offline, or hybrid modes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "slug": { "type": "string", "maxLength": 180 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "categoryName": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "duration": { "type": "string", "maxLength": 80 },
+        "mode": { "type": "string", "enum": ["online", "offline", "hybrid"] },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "Executive"] },
+        "feeInr": { "type": "number" },
+        "eligibility": { "type": "string", "maxLength": 400 },
+        "prerequisites": { "type": "string", "maxLength": 400 },
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "trainerName": { "type": "string", "maxLength": 160 },
+        "published": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "minAttendancePct": { "type": "number" },
+        "minAssessmentPct": { "type": "number" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "title", "categoryId", "mode", "level", "feeInr", "published"]
+    },
+    "CourseModule": {
+      "title": "Course Module",
+      "description": "Ordered module inside a course curriculum.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 800 },
+        "order": { "type": "number" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "courseId", "title", "order"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Individual lesson within a course module.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "moduleId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "type": { "type": "string", "enum": ["video", "pdf", "presentation", "worksheet", "practical", "reading"] },
+        "durationMinutes": { "type": "number" },
+        "resourceUrl": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "courseId", "moduleId", "title", "type", "order"]
+    },
+    "TrainerPublic": {
+      "title": "Trainer Public Profile",
+      "description": "Public instructor profile without PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 160 },
+        "specialization": { "type": "string", "maxLength": 240 },
+        "experienceYears": { "type": "number" },
+        "bio": { "type": "string", "maxLength": 1200 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "availability": { "type": "string", "maxLength": 120 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "name", "specialization"]
+    },
+    "TrainerPrivate": {
+      "title": "Trainer Private PII",
+      "description": "Protected contact info for a trainer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "email"]
+    },
+    "Student": {
+      "title": "Student Record",
+      "description": "Student profile and enrollment summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentCode": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 400 },
+        "city": { "type": "string", "maxLength": 120 },
+        "registrationDate": { "type": "string", "maxLength": 40 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "batchName": { "type": "string", "maxLength": 160 },
+        "mode": { "type": "string", "enum": ["online", "offline", "hybrid"] },
+        "enrollmentStatus": { "type": "string", "enum": ["active", "completed", "on_hold", "deactivated"] },
+        "paymentStatus": { "type": "string", "enum": ["paid", "partially_paid", "pending", "overdue", "refunded"] },
+        "progressPct": { "type": "number" },
+        "attendancePct": { "type": "number" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "studentCode", "fullName", "email", "enrollmentStatus", "paymentStatus"]
+    },
+    "Batch": {
+      "title": "Training Batch",
+      "description": "Scheduled cohort linking a course, trainer, capacity, and location.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "batchCode": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 180 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "trainerName": { "type": "string", "maxLength": 160 },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "timings": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 200 },
+        "capacity": { "type": "number" },
+        "enrolledCount": { "type": "number" },
+        "mode": { "type": "string", "enum": ["online", "offline", "hybrid"] },
+        "status": { "type": "string", "enum": ["upcoming", "active", "completed", "cancelled"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "batchCode", "name", "courseId", "mode", "status"]
+    },
+    "ClassSchedule": {
+      "title": "Class Schedule Session",
+      "description": "Individual live online or classroom practical session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "batchName": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "trainerName": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 40 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "mode": { "type": "string", "enum": ["online", "offline", "hybrid"] },
+        "locationOrLink": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "rescheduled", "cancelled"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "title", "batchId", "date", "status"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Links a student to a course and tracks lesson progress.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["online", "offline", "hybrid"] },
+        "status": { "type": "string", "enum": ["active", "completed", "withdrawn"] },
+        "progressPct": { "type": "number" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "studentId", "courseId", "status"]
+    },
+    "AttendanceRecord": {
+      "title": "Attendance Record",
+      "description": "Per-session attendance entry for a student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "sessionTitle": { "type": "string", "maxLength": 180 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 40 },
+        "mode": { "type": "string", "enum": ["online", "offline", "hybrid"] },
+        "status": { "type": "string", "enum": ["present", "absent", "late", "excused"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "batchId", "studentId", "date", "status"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Coursework assignment posted for a batch or course.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "instructions": { "type": "string", "maxLength": 2000 },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "maxMarks": { "type": "number" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "courseId", "title", "dueDate", "maxMarks"]
+    },
+    "AssignmentSubmission": {
+      "title": "Assignment Submission",
+      "description": "Student coursework submission and trainer evaluation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "assignmentId": { "type": "string", "maxLength": 128 },
+        "assignmentTitle": { "type": "string", "maxLength": 180 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "submittedAt": { "type": "string", "maxLength": 64 },
+        "content": { "type": "string", "maxLength": 3000 },
+        "marks": { "type": "number" },
+        "feedback": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["submitted", "graded", "resubmit"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "assignmentId", "studentId", "status"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Online examination without exposed answer keys.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "title": { "type": "string", "maxLength": 180 },
+        "durationMinutes": { "type": "number" },
+        "passingMarksPct": { "type": "number" },
+        "releaseAnswers": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "courseId", "title", "durationMinutes", "passingMarksPct"]
+    },
+    "QuizAnswerKey": {
+      "title": "Quiz Answer Key",
+      "description": "Restricted answer key readable only by trainers and admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "quizId": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "quizId"]
+    },
+    "QuizAttempt": {
+      "title": "Quiz Attempt",
+      "description": "Student quiz attempt record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "quizId": { "type": "string", "maxLength": 128 },
+        "quizTitle": { "type": "string", "maxLength": 180 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "scorePct": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending_review", "graded"] },
+        "submittedAt": { "type": "string", "maxLength": 64 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "quizId", "studentId", "status"]
+    },
+    "PracticalAssessment": {
+      "title": "Practical Assessment",
+      "description": "Hands-on barista skill rubric evaluation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "batchName": { "type": "string", "maxLength": 160 },
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "trainerName": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 40 },
+        "overallScorePct": { "type": "number" },
+        "result": { "type": "string", "enum": ["pass", "fail", "needs_review"] },
+        "comments": { "type": "string", "maxLength": 1500 },
+        "recommendations": { "type": "string", "maxLength": 1000 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "studentId", "courseId", "date", "overallScorePct", "result"]
+    },
+    "Payment": {
+      "title": "Payment & Invoice",
+      "description": "Fee invoice and payment ledger entry in INR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 64 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "totalFeeInr": { "type": "number" },
+        "discountInr": { "type": "number" },
+        "paidAmountInr": { "type": "number" },
+        "balanceInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "partially_paid", "pending", "overdue", "refunded"] },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "gatewayStatus": { "type": "string", "maxLength": 120 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "invoiceNumber", "studentId", "totalFeeInr", "paidAmountInr", "status"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Issued verifiable completion certificate.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "certificateCode": { "type": "string", "maxLength": 64 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "completionDate": { "type": "string", "maxLength": 40 },
+        "issueDate": { "type": "string", "maxLength": 40 },
+        "signatory": { "type": "string", "maxLength": 160 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending_approval", "issued", "revoked"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "certificateCode", "studentName", "courseTitle", "status"]
+    },
+    "AdmissionInquiry": {
+      "title": "Admission Inquiry",
+      "description": "Public admission inquiry submitted by a prospective student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "preferredMode": { "type": "string", "enum": ["online", "offline", "hybrid"] },
+        "preferredBatch": { "type": "string", "maxLength": 160 },
+        "experience": { "type": "string", "maxLength": 300 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "consent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["new", "contacted", "follow_up", "interested", "confirmed", "not_interested"] },
+        "counselor": { "type": "string", "maxLength": 160 },
+        "followUpDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "fullName", "email", "phone", "consent", "status"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Internal notification or broadcast announcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "body": { "type": "string", "maxLength": 1500 },
+        "type": { "type": "string", "enum": ["new_class", "schedule_change", "assignment", "assessment", "payment", "course_update", "general"] },
+        "audience": { "type": "string", "enum": ["all_students", "trainers", "batch", "course", "selected"] },
+        "targetLabel": { "type": "string", "maxLength": 180 },
+        "deliveryChannel": { "type": "string", "enum": ["in_app", "email_pending", "whatsapp_pending", "sms_pending"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "title", "body", "type", "audience"]
+    },
+    "ResourceMeta": {
+      "title": "Learning Resource Metadata",
+      "description": "File metadata tracked for object storage quotas and library access.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["video", "pdf", "presentation", "worksheet", "image", "submission", "certificate"] },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "fileName": { "type": "string", "maxLength": 240 },
+        "sizeMb": { "type": "number" },
+        "storageLocation": { "type": "string", "maxLength": 160 },
+        "uploadedBy": { "type": "string", "maxLength": 160 },
+        "uploadedAt": { "type": "string", "maxLength": 64 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "title", "category", "fileName", "sizeMb"]
+    },
+    "Setting": {
+      "title": "System Setting",
+      "description": "Organization, academic, financial, and integration configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable record of administrative actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 160 },
+        "entityType": { "type": "string", "maxLength": 80 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "actorEmail", "action", "entityType", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminDoc" }, "description": "Administrator allowlist" },
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles and RBAC roles" },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Course categories" },
+    "/courses/{courseId}": { "schema": { "$ref": "#/entities/Course" }, "description": "Course catalog" },
+    "/modules/{moduleId}": { "schema": { "$ref": "#/entities/CourseModule" }, "description": "Curriculum modules" },
+    "/lessons/{lessonId}": { "schema": { "$ref": "#/entities/Lesson" }, "description": "Curriculum lessons" },
+    "/trainers/{trainerId}": { "schema": { "$ref": "#/entities/TrainerPublic" }, "description": "Public trainer bios" },
+    "/trainerPrivate/{trainerId}": { "schema": { "$ref": "#/entities/TrainerPrivate" }, "description": "Protected trainer contact PII" },
+    "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Student records" },
+    "/batches/{batchId}": { "schema": { "$ref": "#/entities/Batch" }, "description": "Training batches" },
+    "/schedules/{scheduleId}": { "schema": { "$ref": "#/entities/ClassSchedule" }, "description": "Class schedules" },
+    "/enrollments/{enrollmentId}": { "schema": { "$ref": "#/entities/Enrollment" }, "description": "Course enrollments" },
+    "/attendance/{attendanceId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Attendance records" },
+    "/assignments/{assignmentId}": { "schema": { "$ref": "#/entities/Assignment" }, "description": "Assignments" },
+    "/submissions/{submissionId}": { "schema": { "$ref": "#/entities/AssignmentSubmission" }, "description": "Assignment submissions" },
+    "/quizzes/{quizId}": { "schema": { "$ref": "#/entities/Quiz" }, "description": "Online quizzes (answer keys isolated)" },
+    "/quizAnswerKeys/{quizId}": { "schema": { "$ref": "#/entities/QuizAnswerKey" }, "description": "Restricted quiz answer keys" },
+    "/quizAttempts/{attemptId}": { "schema": { "$ref": "#/entities/QuizAttempt" }, "description": "Student quiz attempts" },
+    "/practicalAssessments/{assessmentId}": { "schema": { "$ref": "#/entities/PracticalAssessment" }, "description": "Practical skill evaluations" },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Fee invoices and payments" },
+    "/certificates/{certificateId}": { "schema": { "$ref": "#/entities/Certificate" }, "description": "Verifiable certificates" },
+    "/inquiries/{inquiryId}": { "schema": { "$ref": "#/entities/AdmissionInquiry" }, "description": "Public admission inquiries" },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Internal announcements" },
+    "/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceMeta" }, "description": "File storage metadata" },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/Setting" }, "description": "System settings" },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable audit logs" }
+  }
+}

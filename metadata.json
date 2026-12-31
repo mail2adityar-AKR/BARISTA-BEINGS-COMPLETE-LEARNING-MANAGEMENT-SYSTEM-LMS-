@@ -1,0 +1,6 @@
+{
+  "name": "Barista Beings LMS",
+  "description": "Complete Learning Management System for Barista Beings featuring public course discovery, admission inquiries, certificate verification, and Admin, Trainer, and Student portals backed by Firebase Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
