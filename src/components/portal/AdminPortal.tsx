@@ -235,6 +235,7 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void; isSuperAdminVie
     upsertAssignment,
     deleteAssignment,
     upsertPayment,
+    settlePaymentWithAutoPay,
     upsertCertificate,
     updateInquiry,
     convertInquiryToStudent,
@@ -1171,7 +1172,7 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void; isSuperAdminVie
         <div className="space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-3">
             <div className="text-xs text-[#664935]">
-              Razorpay gateway status: <strong className="text-[#211610]">{integrations.find((i) => i.id === 'razorpay')?.mode || 'Not Configured'}</strong>
+              Payment mode: <strong className="text-[#211610]">{integrations.find((i) => i.id === 'razorpay')?.mode || 'Auto Pay Active (Demo Flow — Razorpay Deferred)'}</strong>
             </div>
             <button onClick={handleExportPayments} className={btnSecondaryCls}><Download className="w-4 h-4" />Export Ledger CSV</button>
           </div>
@@ -1198,6 +1199,14 @@ export const AdminPortal: React.FC<{ onBackToPublic: () => void; isSuperAdminVie
                     <td className="p-3.5 text-right tabular-nums">{formatInr(pay.balanceInr)}</td>
                     <td className="p-3.5"><StatusLabel value={pay.status} /></td>
                     <td className="p-3.5 text-right whitespace-nowrap">
+                      {pay.balanceInr > 0 && (
+                        <button
+                          onClick={() => settlePaymentWithAutoPay(pay, { method: 'auto_pay' })}
+                          className="text-xs font-medium text-[#1c6b3a] hover:underline mr-3"
+                        >
+                          Auto Pay
+                        </button>
+                      )}
                       <button onClick={() => setReceiptPayment(pay)} className="text-xs font-medium text-[#9b5927] hover:underline mr-3">Receipt</button>
                       <button
                         onClick={() =>

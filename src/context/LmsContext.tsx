@@ -233,6 +233,10 @@ interface LmsContextValue {
   upsertQuizAttempt: (item: QuizAttempt) => Promise<void>;
   upsertPracticalAssessment: (item: PracticalAssessment) => Promise<void>;
   upsertPayment: (item: Payment) => Promise<void>;
+  settlePaymentWithAutoPay: (
+    payment: Payment,
+    options?: { method?: 'auto_pay' | 'upi_autopay' | 'card_autopay'; amountInr?: number },
+  ) => Promise<{ ok: boolean; reference?: string; error?: string }>;
   upsertCertificate: (item: Certificate) => Promise<void>;
   submitPublicInquiry: (item: AdmissionInquiry) => Promise<boolean>;
   updateInquiry: (item: AdmissionInquiry) => Promise<void>;
@@ -1137,6 +1141,87 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const upsertPayment = async (item: Payment) => {
     await persistOrLocal('payments', item, setPayments, `Updated invoice ${item.invoiceNumber}`, true);
     notify(`Invoice ${item.invoiceNumber} updated.`, 'success');
+  };
+
+  const settlePaymentWithAutoPay = async (
+    payment: Payment,
+    options?: { method?: 'auto_pay' | 'upi_autopay' | 'card_autopay'; amountInr?: number },
+  ): Promise<{ ok: boolean; reference?: string; error?: string }> => {
+    const method = options?.method || 'auto_pay';
+    const amountInr = options?.amountInr;
+    const methodLabel =
+      method === 'upi_autopay'
+        ? 'UPI Auto Pay'
+        : method === 'card_autopay'
+          ? 'Card Auto Pay'
+          : 'Auto Pay';
+
+    if (authToken) {
+      try {
+        const res = await fetch('/api/payments/autopay', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({
+            paymentId: payment.id,
+            amountInr,
+            method,
+            fallbackPayment: payment,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          notify(data?.error || 'Auto Pay could not complete.', 'error');
+          return { ok: false, error: data?.error || 'Auto Pay failed.' };
+        }
+        const updated = data.payment as Payment;
+        setPayments((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        if (data.studentId && data.studentPaymentStatus) {
+          setStudents((prev) =>
+            prev.map((s) =>
+              s.id === data.studentId ? { ...s, paymentStatus: data.studentPaymentStatus } : s,
+            ),
+          );
+        }
+        if (data.persistedToMongo) setMongoConnected(true);
+        notify(`${methodLabel} settled ₹${Number(data.settledAmountInr || 0).toLocaleString('en-IN')} · Ref ${data.reference}`, 'success');
+        return { ok: true, reference: data.reference as string };
+      } catch {
+        // fall through to local preview settlement if server unreachable
+      }
+    }
+
+    const reference = `AP-${Date.now().toString(36).toUpperCase()}`;
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const settleAmount = Math.min(payment.balanceInr, amountInr ? Math.round(amountInr) : payment.balanceInr);
+    if (settleAmount <= 0) {
+      return { ok: false, error: 'Invoice is already settled.' };
+    }
+    const newBalance = Math.max(0, payment.balanceInr - settleAmount);
+    const newStatus = newBalance === 0 ? 'paid' : 'partially_paid';
+    let remaining = settleAmount;
+    const updatedPayment: Payment = {
+      ...payment,
+      paidAmountInr: payment.paidAmountInr + settleAmount,
+      balanceInr: newBalance,
+      status: newStatus,
+      reconciled: true,
+      gatewayStatus: `${methodLabel} settled (Demo preview · ref ${reference})`,
+      installments: payment.installments.map((inst) => {
+        if (inst.status === 'paid' || remaining <= 0) return inst;
+        if (newBalance === 0 || remaining >= inst.amountInr) {
+          remaining = Math.max(0, remaining - inst.amountInr);
+          return { ...inst, status: 'paid', paidAt: todayDate, reference };
+        }
+        return inst;
+      }),
+    };
+    setPayments((prev) => prev.map((p) => (p.id === updatedPayment.id ? updatedPayment : p)));
+    setStudents((prev) => prev.map((s) => (s.id === payment.studentId ? { ...s, paymentStatus: newStatus } : s)));
+    notify(`${methodLabel} completed (demo preview) · Ref ${reference}`, 'success');
+    return { ok: true, reference };
   };
 
   const upsertCertificate = async (item: Certificate) => {
@@ -2098,6 +2183,7 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         upsertQuizAttempt,
         upsertPracticalAssessment,
         upsertPayment,
+        settlePaymentWithAutoPay,
         upsertCertificate,
         submitPublicInquiry,
         updateInquiry,

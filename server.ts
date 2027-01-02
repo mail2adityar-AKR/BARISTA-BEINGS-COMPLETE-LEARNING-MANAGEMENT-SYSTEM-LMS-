@@ -36,7 +36,7 @@ app.use((_req, res, next) => {
 
 const hasEnv = (name: string): boolean => Boolean(process.env[name] && process.env[name]!.trim().length > 0);
 const MONGO_URI = (process.env.MONGODB_URI || process.env.DB_DETAILS || '').trim();
-const MONGO_DB_NAME = (process.env.MONGODB_DB_NAME || 'barista_beings_lms').trim();
+const MONGO_DB_NAME = (process.env.MONGODB_DB_NAME || 'barista').trim();
 
 // ==================== SECURE ROLE-BASED AUTH & SESSION ENGINE ====================
 
@@ -1022,13 +1022,13 @@ app.get('/api/integrations/status', async (_req, res) => {
       },
       {
         id: 'razorpay',
-        name: 'Razorpay Payment Gateway',
+        name: 'Razorpay Payment Gateway (Auto Pay Active)',
         category: 'Payments',
         configured: razorpayConfigured,
-        mode: razorpayConfigured ? 'Configured (Live/Test Key Set)' : 'Not Configured',
+        mode: razorpayConfigured ? 'Configured (Live/Test Key Set)' : 'Auto Pay Active (Demo Flow — Razorpay Deferred)',
         requiredEnvVars: ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'],
         description:
-          'Online INR fee collection with server-side HMAC-SHA256 webhook verification before marking invoices paid.',
+          'Online INR fee collection. Razorpay webhook verification activates automatically once credentials are added; Auto Pay handles the full end-to-end demo flow meanwhile.',
       },
       {
         id: 'email',
@@ -1148,6 +1148,134 @@ app.post('/api/payments/razorpay/verify', (req, res) => {
     return;
   }
   res.json({ verified: true, paymentId: parsed.data.razorpay_payment_id });
+});
+
+const autoPaySchema = z.object({
+  paymentId: z.string().min(1).max(120),
+  amountInr: z.number().positive().max(5000000).optional(),
+  method: z.enum(['auto_pay', 'upi_autopay', 'card_autopay']).default('auto_pay'),
+  fallbackPayment: z.record(z.string(), z.unknown()).optional(),
+});
+
+app.post('/api/payments/autopay', requireAuth(), async (req: AuthedRequest, res) => {
+  const parsed = autoPaySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: 'Invalid Auto Pay request.', details: parsed.error.flatten() });
+    return;
+  }
+  const session = req.session!;
+  const db = await getMongoDb();
+  const { paymentId, amountInr, method } = parsed.data;
+  const methodLabel =
+    method === 'upi_autopay'
+      ? 'UPI Auto Pay'
+      : method === 'card_autopay'
+        ? 'Card Auto Pay'
+        : 'Auto Pay';
+  const reference = `AP-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  const nowIso = new Date().toISOString();
+  const todayDate = nowIso.slice(0, 10);
+
+  let existing: Record<string, unknown> | null = null;
+  if (db) {
+    const raw = await db.collection<Record<string, unknown>>('payments').findOne({ id: paymentId });
+    if (raw) existing = stripMongoId(raw);
+  }
+  if (!existing && parsed.data.fallbackPayment) {
+    existing = { ...parsed.data.fallbackPayment, id: paymentId };
+  }
+  if (!existing) {
+    res.status(404).json({ ok: false, error: 'Invoice not found.' });
+    return;
+  }
+  if (
+    session.role === 'student' &&
+    session.linkedEntityId &&
+    String(existing.studentId || '') !== session.linkedEntityId
+  ) {
+    res.status(403).json({ ok: false, error: 'Students can only settle their own invoices.' });
+    return;
+  }
+
+  const totalFeeInr = Number(existing.totalFeeInr || 0);
+  const discountInr = Number(existing.discountInr || 0);
+  const prevPaid = Number(existing.paidAmountInr || 0);
+  const netFee = Math.max(0, totalFeeInr - discountInr);
+  const prevBalance = Math.max(0, existing.balanceInr !== undefined ? Number(existing.balanceInr) : netFee - prevPaid);
+  if (prevBalance <= 0) {
+    res.status(409).json({ ok: false, error: 'This invoice is already settled.' });
+    return;
+  }
+
+  const settleAmount = Math.min(prevBalance, amountInr ? Math.round(amountInr) : prevBalance);
+  const newPaid = prevPaid + settleAmount;
+  const newBalance = Math.max(0, prevBalance - settleAmount);
+  const newStatus = newBalance === 0 ? 'paid' : 'partially_paid';
+
+  const rawInstallments = Array.isArray(existing.installments) ? (existing.installments as Array<Record<string, unknown>>) : [];
+  let remainingToApply = settleAmount;
+  const nextInstallments = rawInstallments.map((inst) => {
+    if (String(inst.status) === 'paid' || remainingToApply <= 0) return inst;
+    const instAmt = Number(inst.amountInr || 0);
+    if (newBalance === 0 || remainingToApply >= instAmt) {
+      remainingToApply = Math.max(0, remainingToApply - instAmt);
+      return { ...inst, status: 'paid', paidAt: todayDate, reference };
+    }
+    return inst;
+  });
+
+  const updatedPayment: Record<string, unknown> = {
+    ...existing,
+    id: paymentId,
+    paidAmountInr: newPaid,
+    balanceInr: newBalance,
+    status: newStatus,
+    reconciled: true,
+    gatewayStatus: `${methodLabel} settled (Demo flow · ref ${reference})`,
+    installments: nextInstallments,
+    updatedAt: nowIso,
+  };
+
+  if (db) {
+    await db.collection<Record<string, unknown>>('payments').updateOne(
+      { id: paymentId },
+      { $set: { ...updatedPayment, _id: paymentId } },
+      { upsert: true },
+    );
+    if (existing.studentId) {
+      await db.collection<Record<string, unknown>>('students').updateOne(
+        { id: String(existing.studentId) },
+        { $set: { paymentStatus: newStatus, updatedAt: nowIso } },
+      );
+    }
+    const auditId = `aud-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    await db.collection<{ _id: string } & Record<string, unknown>>('auditLogs').insertOne({
+      _id: auditId,
+      id: auditId,
+      actorEmail: session.email,
+      action: `${methodLabel} settled ₹${settleAmount.toLocaleString('en-IN')} on ${String(existing.invoiceNumber || paymentId)} (${reference})`,
+      entityType: 'payments',
+      entityId: paymentId,
+      timestamp: nowIso,
+    });
+  }
+
+  logServerEvent(
+    session.email,
+    session.role,
+    'autopay_settled',
+    `${methodLabel} ${reference} · ₹${settleAmount} (${newStatus})`,
+  );
+
+  res.json({
+    ok: true,
+    persistedToMongo: Boolean(db),
+    reference,
+    settledAmountInr: settleAmount,
+    payment: updatedPayment,
+    studentId: existing.studentId ? String(existing.studentId) : undefined,
+    studentPaymentStatus: newStatus,
+  });
 });
 
 const dispatchSchema = z.object({

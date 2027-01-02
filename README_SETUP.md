@@ -71,10 +71,11 @@ npx tsx scripts/test-workflows.ts && npx tsx scripts/test-erp-auth.ts
 
 ## MongoDB Atlas Integration
 
-The Express backend (`server.ts`) integrates directly with MongoDB Atlas (`MONGODB_URI`, database `MONGODB_DB_NAME`, default `barista_beings_lms`):
+The Express backend (`server.ts`) integrates directly with MongoDB Atlas (`MONGODB_URI`, database `MONGODB_DB_NAME`, default `barista`):
 - **Automatic Seeding**: On first successful connection, if `users` or `courses` is empty, the server automatically seeds all LMS/ERP collections (`src/lib/mongoSeed.ts`) and the 6 `scrypt`-hashed demo accounts from server-only `DEMO_PWD_*` environment variables.
 - **Manual Seed / Reset**: Run `npx tsx scripts/seed-mongodb.ts` (or `--overwrite` to refresh demo documents) once your Atlas Network Access IP list allows connections.
 - **Atlas Network Access**: Ensure the runtime outbound IP (or `0.0.0.0/0` during development) is added under **MongoDB Atlas → Network Access → IP Access List**. While unreachable, `/api/db/health` and `/api/integrations/status` honestly report `connected: false`, and login keeps working via in-memory `scrypt`-hashed accounts.
+- **Payments (Auto Pay Demo Flow)**: Razorpay is deferred for now; `POST /api/payments/autopay` provides a full server-authoritative Auto Pay demo settlement flow persisted to MongoDB (`payments`, `students`, `auditLogs`).
 - **REST Endpoints**: `GET /api/db/health`, `POST /api/db/seed`, `GET /api/db/bootstrap`, `POST /api/db/inquiries`, `GET /api/db/certificates/verify/:code`, `PUT /api/db/:collection/:id`, `DELETE /api/db/:collection/:id`.
 
 ## Required Credentials (`.env.example`)

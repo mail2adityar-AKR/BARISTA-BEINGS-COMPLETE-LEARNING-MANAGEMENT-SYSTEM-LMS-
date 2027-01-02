@@ -66,7 +66,7 @@ const ROLE_DEFS = [
 
 async function main() {
   const uri = (process.env.MONGODB_URI || process.env.DB_DETAILS || '').trim();
-  const dbName = (process.env.MONGODB_DB_NAME || 'barista_beings_lms').trim();
+  const dbName = (process.env.MONGODB_DB_NAME || 'barista').trim();
   if (!uri) {
     throw new Error('MONGODB_URI is missing in .env');
   }

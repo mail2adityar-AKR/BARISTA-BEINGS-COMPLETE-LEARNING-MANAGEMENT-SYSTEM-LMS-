@@ -91,6 +91,7 @@ export const StudentPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
     markLessonComplete,
     upsertSubmission,
     upsertQuizAttempt,
+    settlePaymentWithAutoPay,
     notify,
   } = useLms();
 
@@ -116,8 +117,12 @@ export const StudentPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
 
-  // Payment notice modal
+  // Auto Pay checkout state
   const [gatewayMessage, setGatewayMessage] = useState<string | null>(null);
+  const [autoPayTarget, setAutoPayTarget] = useState<Payment | null>(null);
+  const [autoPayMethod, setAutoPayMethod] = useState<'auto_pay' | 'upi_autopay' | 'card_autopay'>('auto_pay');
+  const [autoPayAmountMode, setAutoPayAmountMode] = useState<'full' | 'installment'>('full');
+  const [autoPayBusy, setAutoPayBusy] = useState(false);
   const [viewingCert, setViewingCert] = useState<Certificate | null>(null);
 
   const myPayments = payments.filter((p) => p.studentId === activeStudent?.id);
@@ -126,18 +131,31 @@ export const StudentPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
   const myAttendance = attendance.filter((a) => a.studentId === activeStudent?.id);
   const myAssignments = assignments.filter((a) => a.courseId === activeStudent?.courseId || a.batchId === activeStudent?.batchId);
 
-  const handleRazorpayCheck = async (pay: Payment) => {
-    setGatewayMessage(null);
-    try {
-      const res = await fetch('/api/payments/razorpay/order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoiceNumber: pay.invoiceNumber, amountInr: pay.balanceInr || pay.totalFeeInr }),
-      });
-      const data = await res.json();
-      setGatewayMessage(data.message || 'Payment gateway is not configured.');
-    } catch {
-      setGatewayMessage('Unable to reach payment verification server.');
+  const openAutoPay = (pay: Payment) => {
+    setAutoPayTarget(pay);
+    setAutoPayMethod('auto_pay');
+    const hasPendingInstallment = pay.installments.some((i) => i.status !== 'paid');
+    setAutoPayAmountMode(hasPendingInstallment && pay.installments.length > 1 ? 'installment' : 'full');
+  };
+
+  const confirmAutoPay = async () => {
+    if (!autoPayTarget) return;
+    setAutoPayBusy(true);
+    const nextPendingInst = autoPayTarget.installments.find((i) => i.status !== 'paid');
+    const amountInr =
+      autoPayAmountMode === 'installment' && nextPendingInst
+        ? Math.min(autoPayTarget.balanceInr, nextPendingInst.amountInr)
+        : autoPayTarget.balanceInr;
+    const res = await settlePaymentWithAutoPay(autoPayTarget, {
+      method: autoPayMethod,
+      amountInr,
+    });
+    setAutoPayBusy(false);
+    if (res.ok) {
+      setGatewayMessage(
+        `Auto Pay confirmed for ${autoPayTarget.invoiceNumber} · ${formatInr(amountInr)} settled (Ref: ${res.reference}). Razorpay live gateway can be connected later.`,
+      );
+      setAutoPayTarget(null);
     }
   };
 
@@ -469,9 +487,13 @@ export const StudentPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
 
       {section === 'payments' && (
         <div className="space-y-4">
+          <div className="bg-[#f3e6d8] border border-[#d4b89c] rounded-xl p-4 text-xs text-[#4a3325]">
+            <strong className="text-[#211610]">Auto Pay Mode Active:</strong> Razorpay live checkout is deferred for now. Use <strong>Pay Now (Auto Pay)</strong> below to complete the full payment, installment, receipt, and ledger reconciliation flow end-to-end (demo settlement, no real charge).
+          </div>
           {gatewayMessage && (
-            <div className="bg-[#f3e6d8] border border-[#d4b89c] rounded-xl p-4 text-xs text-[#4a3325]">
-              {gatewayMessage}
+            <div className="bg-[#eef6f0] border border-[#b9d9c4] rounded-xl p-4 text-xs text-[#1c6b3a] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{gatewayMessage}</span>
             </div>
           )}
           {(myPayments.length ? myPayments : payments.slice(0, 1)).map((pay) => (
@@ -492,16 +514,111 @@ export const StudentPortal: React.FC<{ onBackToPublic: () => void }> = ({ onBack
                 <div>Discount: <strong className="tabular-nums">{formatInr(pay.discountInr)}</strong></div>
                 <div>Paid: <strong className="tabular-nums">{formatInr(pay.paidAmountInr)}</strong></div>
               </div>
+              {pay.installments.length > 0 && (
+                <div className="border-t border-[#efe8dc] pt-3 space-y-1.5">
+                  {pay.installments.map((inst, idx) => (
+                    <div key={`${pay.id}-inst-${idx}`} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-[#4a3325]">{inst.label} · due {formatDateShort(inst.dueDate)}</span>
+                      <span className="flex items-center gap-2">
+                        <strong className="tabular-nums">{formatInr(inst.amountInr)}</strong>
+                        <StatusLabel value={inst.status} />
+                        {inst.reference && <span className="font-mono text-[11px] text-[#664935]">{inst.reference}</span>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
                 {pay.balanceInr > 0 && (
-                  <button onClick={() => handleRazorpayCheck(pay)} className={btnAccentCls}>
-                    Pay via Razorpay (Check Config)
+                  <button onClick={() => openAutoPay(pay)} className={btnAccentCls}>
+                    Pay Now (Auto Pay)
                   </button>
                 )}
                 <button onClick={() => window.print()} className={btnSecondaryCls}>Print Receipt</button>
               </div>
             </div>
           ))}
+
+          <Modal
+            open={Boolean(autoPayTarget)}
+            title="Confirm Auto Pay Settlement"
+            onClose={() => { if (!autoPayBusy) setAutoPayTarget(null); }}
+          >
+            {autoPayTarget && (() => {
+              const nextPendingInst = autoPayTarget.installments.find((i) => i.status !== 'paid');
+              const payableAmount =
+                autoPayAmountMode === 'installment' && nextPendingInst
+                  ? Math.min(autoPayTarget.balanceInr, nextPendingInst.amountInr)
+                  : autoPayTarget.balanceInr;
+              return (
+                <div className="space-y-4">
+                  <div className="bg-[#f6f1ea] border border-[#dfd4c2] rounded-xl p-4 space-y-1 text-xs text-[#4a3325]">
+                    <p className="font-mono text-[#664935]">{autoPayTarget.invoiceNumber}</p>
+                    <p className="font-display text-base font-semibold text-[#211610]">{autoPayTarget.courseTitle}</p>
+                    <p>Remaining balance: <strong className="tabular-nums text-[#211610]">{formatInr(autoPayTarget.balanceInr)}</strong></p>
+                  </div>
+
+                  {nextPendingInst && autoPayTarget.installments.length > 1 && (
+                    <FieldLabel label="Settlement Amount">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                        <button
+                          type="button"
+                          onClick={() => setAutoPayAmountMode('installment')}
+                          className={`rounded-lg border px-3 py-2 text-left text-xs ${autoPayAmountMode === 'installment' ? 'border-[#9b5927] bg-[#f3e6d8] text-[#211610]' : 'border-[#dfd4c2] bg-[#fdfcfa] text-[#664935]'}`}
+                        >
+                          <div className="font-medium">Next Installment</div>
+                          <div className="tabular-nums mt-0.5">{formatInr(Math.min(autoPayTarget.balanceInr, nextPendingInst.amountInr))}</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAutoPayAmountMode('full')}
+                          className={`rounded-lg border px-3 py-2 text-left text-xs ${autoPayAmountMode === 'full' ? 'border-[#9b5927] bg-[#f3e6d8] text-[#211610]' : 'border-[#dfd4c2] bg-[#fdfcfa] text-[#664935]'}`}
+                        >
+                          <div className="font-medium">Full Balance</div>
+                          <div className="tabular-nums mt-0.5">{formatInr(autoPayTarget.balanceInr)}</div>
+                        </button>
+                      </div>
+                    </FieldLabel>
+                  )}
+
+                  <FieldLabel label="Auto Pay Method">
+                    <select
+                      className={inputCls}
+                      value={autoPayMethod}
+                      onChange={(e) => setAutoPayMethod(e.target.value as 'auto_pay' | 'upi_autopay' | 'card_autopay')}
+                    >
+                      <option value="auto_pay">Auto Pay (Instant Demo Settlement)</option>
+                      <option value="upi_autopay">UPI Auto Pay (Simulated)</option>
+                      <option value="card_autopay">Card Auto Pay (Simulated)</option>
+                    </select>
+                  </FieldLabel>
+
+                  <p className="text-xs text-[#664935]">
+                    No real payment is charged. This records an instant Auto Pay settlement in MongoDB, updates installments, and marks your invoice & student status accordingly.
+                  </p>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      disabled={autoPayBusy}
+                      onClick={() => setAutoPayTarget(null)}
+                      className={btnSecondaryCls}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={autoPayBusy}
+                      onClick={confirmAutoPay}
+                      className={btnPrimaryCls}
+                    >
+                      {autoPayBusy ? 'Settling...' : `Confirm Auto Pay (${formatInr(payableAmount)})`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+          </Modal>
         </div>
       )}
 
